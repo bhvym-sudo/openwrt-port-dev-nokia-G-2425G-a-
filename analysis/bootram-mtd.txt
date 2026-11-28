@@ -1,0 +1,21 @@
+bootram> mtd
+0x00000000-0x00040000 : "bootloader"
+0x00040000-0x00080000 : "romfile"
+0x00080000-0x00468bc2 : "kernel"
+0x00468bc2-0x01b78bc2 : "rootfs"
+0x00080000-0x01980000 : "tclinux"
+0x01980000-0x16ca7efe : "kernel_slave"
+0x16ca7efe-0x32027efe : "rootfs_slave"
+0x01980000-0x03280000 : "tclinux_slave"
+0x03280000-0x03a80000 : "opt0"
+0x03a80000-0x04280000 : "opt1"
+0x04280000-0x07a80000 : "ubifs"
+0x0ddc0000-0x0e000000 : "reservearea"
+
+Analysis: NAND size reported by bootbase is 0x10000000 (256 MiB).
+The computed kernel_slave/rootfs_slave ends are beyond that size and cannot
+be physical NAND ranges. These are derived from invalid or misparsed
+inactive-image headers. Do not use them as flash destinations.
+
+The stock-backup/mtd2-image0.bin and mtd3-linux.bin files are byte-for-byte
+identical: Linux exposes mtd3 as an overlapping subpartition of mtd2.

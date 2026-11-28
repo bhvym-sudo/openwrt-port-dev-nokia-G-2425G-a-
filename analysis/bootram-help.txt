@@ -1,0 +1,32 @@
+Nokia G-2425G-A second-stage bootram command list
+Captured at bootram> after successful authorization.
+Local echo in picocom was enabled, causing typed characters to appear twice.
+
+?                                   Print out help messages.
+help                                Print out help messages.
+ritool                              ritool.
+reset                               board reset
+switchImage                         switch active image
+ImageInfo                           show Image information
+serial_disable                      serial disable
+go                                  Booting the linux kernel.
+decomp                              Decompress kernel image to ram.
+memrl <addr>                        Read a word from addr.
+memwl <addr> <value>                Write a word to addr.
+dump <addr> <len>                   Dump memory content.
+jump <addr>                         Jump to addr.
+flash <dst> <src> <len> <oob>       Write to flash from src to dst.
+imginfo                             Show images info.
+spinand_rwtest                      Flash Test
+bdstore <flash dst> <bin src>       Do backdoor config store
+bdshow                              Show backdoor config
+bdswitch[1|0]                       Enable or disable backdoor function
+ddrcalswitch[1|0]                   Enable or disable DDR calibration function
+drambistswitch[0|1|2]               Disable or enable DRAM BIST
+xmdm <addr> <len>                   Xmodem receive to addr.
+miir <phyaddr> <reg>                Read ethernet PHY register.
+miiw <phyaddr> <reg> <value>        Write ethernet PHY register.
+cpufreq <freq num> / <m> <n>        Set CPU frequency.
+ipaddr <ip addr>                    Change modem IP.
+httpd                               Start Web Server.
+mtd

@@ -1,0 +1,19 @@
+# Local stock firmware and device-specific secrets
+/stock-backup/
+/bootpasswd.txt
+/config.cfg
+/configold.cfg
+/config-fixed.xml
+/nokia-uart.log
+/analysis/stock-hardware/
+
+# Extracted firmware, generated analysis, and logs
+/analysis/*.bin
+/analysis/*.elf
+/analysis/*.log
+__pycache__/
+*.pyc
+
+# Upstream source/build tree is cloned separately; never commit its artifacts
+/openwrt/
+/.venv/
