@@ -15,9 +15,10 @@ later, after the RAM boot and recovery method are understood.
   SHA-256 checksums recorded.
 - Hardware and bootloader observations are saved in `analysis/`.
 - Official OpenWrt source is checked out in `openwrt/`. Its **generic EN7528
-  initramfs** profile is configured and a `make -j2` build is running. The
-  build log is `analysis/build.log`. There is no completed image yet as of
-  this README.
+  initramfs** profile built successfully with `make -j2`. The build log is
+  `analysis/build.log`. The generic test image is
+  `openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-en7528_generic-initramfs-kernel.bin`.
+  It has not been booted on this router.
 
 The public Git repository tracks notes, scripts, and the small build
 configuration fragment in `configs/`. It excludes stock flash dumps, device
@@ -87,7 +88,7 @@ establish working GPON service.
 | `analysis/send-xmodem.py` | Local XMODEM-CRC sender for the bootloader's RAM receiver |
 | `openwrt/.config` | Current generic EN7528 initramfs build configuration |
 | `configs/en7528-generic-initramfs.config` | Shareable minimal target selection |
-| `analysis/build.log` | Current OpenWrt build output |
+| `analysis/build.log` | Completed OpenWrt build output |
 
 The bootloader's `mtd` output contains calculated inactive-image addresses
 that exceed the physical 256 MiB NAND size. **Do not use those addresses as
@@ -96,39 +97,29 @@ placeholder NAND ranges. Neither is a Nokia-specific flash map.
 
 ## What we are trying to prove next
 
-1. Finish the generic EN7528 initramfs build and identify its kernel/image
-   files under `openwrt/bin/targets/econet/en7528/`.
-2. Determine the exact RAM load address, image format, and execution method
+1. Determine the exact RAM load address, image format, and execution method
    accepted by this bootloader. Its `xmdm <addr> <len>` command receives bytes
    into RAM; it does **not** flash them. The local XMODEM sender passed a
    simulated receiver test but has not been tried on this router. The
    bootloader's `go` behavior for an uploaded image is still unknown.
-3. Attempt a temporary boot only after the image and boot command are
+2. Attempt a temporary boot only after the image and boot command are
    validated. Capture the complete serial log and check UART, RAM, NAND
    detection, LAN, and PCI devices.
-4. Build a Nokia-specific device tree and image definition from those results.
+3. Build a Nokia-specific device tree and image definition from those results.
    Assess Wi-Fi and GPON separately. Plan any flash installation only after a
    working RAM boot, correct partition map, and tested recovery path.
 
 No OpenWrt image has been written to the router's flash during this work.
 
-## Monitoring and resuming the build
+## Build record
 
-The current build was launched from `openwrt/` with:
+The successful build was launched from `openwrt/` with:
 
 ```sh
 make -j2 > ../analysis/build.log 2>&1
 ```
 
-To watch the existing build from a second terminal:
-
-```sh
-cd /home/tenebris/Desktop/nokia-G-2425G-a
-tail -f analysis/build.log
-```
-
-If that build has already finished or stopped when returning later, check
-the end of the log and the output directory before rerunning `make`:
+To inspect the completed build log and images:
 
 ```sh
 cd /home/tenebris/Desktop/nokia-G-2425G-a
@@ -136,5 +127,5 @@ tail -50 analysis/build.log
 ls -lh openwrt/bin/targets/econet/en7528/
 ```
 
-An interrupted OpenWrt build can generally be resumed from `openwrt/` with
-`make -j2`; do not start a second build while the current one is still running.
+Further OpenWrt changes can be built from `openwrt/` with `make -j2`; most
+already-built tools are reused.
