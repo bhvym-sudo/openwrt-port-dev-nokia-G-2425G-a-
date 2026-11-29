@@ -382,3 +382,14 @@ OpenWrt image has been written to flash.
   LuCI, or FTP server. LuCI and vsftpd packages are available in the source
   feeds, but neither has been selected or tested. No source or firmware
   changes were made during this audit.
+
+- **2026-11-30 — Added provisional polled button bindings.** The Nokia board
+  DTS now declares WLAN GPIO30 as `KEY_RFKILL`, WPS GPIO34 as
+  `KEY_WPS_BUTTON`, and the button labeled LED on GPIO32 as
+  `KEY_LIGHTS_TOGGLE`. Physical 2×2 layout: top-left WPS, top-right LED,
+  bottom-left WLAN, bottom-right Reset. Reset remains unbound because it was
+  not pressed during mapping. These GPIOs are polled every 100 ms, matching
+  other Econet boards' handling of high GPIO offsets. The source change has
+  not been built or boot-tested; the GPIO mapping was inferred from the
+  user's button press order correlated with active-low transitions. The LED
+  button will report a key event; physical LED outputs remain unmapped.
