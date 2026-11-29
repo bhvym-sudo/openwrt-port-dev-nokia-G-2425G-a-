@@ -46,8 +46,10 @@ def configure_serial(fd: int) -> None:
     settings = termios.tcgetattr(fd)
     settings[0] = 0  # input flags, including XON/XOFF
     settings[1] = 0  # output flags
-    settings[2] = termios.B115200 | termios.CS8 | termios.CREAD | termios.CLOCAL
+    settings[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
     settings[3] = 0  # local flags
+    settings[4] = termios.B115200  # input speed
+    settings[5] = termios.B115200  # output speed
     settings[6][termios.VMIN] = 0
     settings[6][termios.VTIME] = 0
     termios.tcsetattr(fd, termios.TCSANOW, settings)
