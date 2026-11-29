@@ -239,3 +239,13 @@ OpenWrt image has been written to flash.
   chronological: new findings are appended here, while the README summarizes
   the current state and repeatable commands. Private EEPROM and stock backup
   files remain excluded from Git.
+
+- **2026-11-29 — 5 GHz monitor interface created.** On the calibrated MT7663
+  (`phy2`), `iw phy phy2 interface add mon0 type monitor` succeeded and
+  `ip link set mon0 up` brought the interface up. `iw dev mon0 info` reports
+  monitor mode and 20 dBm; a read-only SSH check confirmed `mon0` and the
+  channel-36 AP coexist on `phy2`. An attempted `iw dev mon0 set channel 36`
+  returned `Resource busy (-16)` while the AP was active, so the monitor
+  cannot be independently tuned in this configuration. Packet reception has
+  not yet been verified. Next goal: capture frames on the AP's channel, then
+  test channel selection with the AP stopped. No NAND write was involved.

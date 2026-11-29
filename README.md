@@ -17,6 +17,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | LAN DHCP and SSH | Computer received 192.168.1.123/24 and logged in as root over wired SSH |
 | 2.4 GHz radio | MT7603 WPA2 AP works; phone received DHCP and replied to 3/3 router pings |
 | 5 GHz radio | MT7663 WPA2 AP connects and gives DHCP; live factory EEPROM load raised reported AP power from 3 to 20 dBm; phone reported five bars at the prior one-bar location |
+| 5 GHz monitor | `mon0` can be created and brought up alongside the AP; packet capture remains to test, and independent channel change returned `Resource busy` while the AP was active |
 | USB | Controller exists in the SoC tree but is disabled in the Nokia device tree; no USB devices enumerate |
 | LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
 | Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
@@ -165,12 +166,14 @@ iw dev
 
 1. Check calibrated 5 GHz phone association, DHCP, throughput, and stability;
    test physical lan1–lan3 ports.
-2. Map USB power, LEDs, and buttons,
+2. Verify that `mon0` captures 5 GHz frames while the AP runs, then test
+   channel selection with the AP stopped. Keep this as a diagnostic feature.
+3. Map USB power, LEDs, and buttons,
    then add their Nokia device-tree definitions.
-3. Find the board's factory MAC and radio calibration data. Build a verified
+4. Find the board's factory MAC and radio calibration data. Build a verified
    Nokia NAND partition map and recovery procedure before considering a
    persistent flash image.
-4. Add a web UI or file transfer service and investigate GPON after the core
+5. Add a web UI or file transfer service and investigate GPON after the core
    network is stable.
 
 Stock backups are in the local stock-backup directory; keep them private and
