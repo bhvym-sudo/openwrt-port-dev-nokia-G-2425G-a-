@@ -340,3 +340,14 @@ OpenWrt image has been written to flash.
   `501a7164d` is exported as `patches/0004-nokia-usb-storage-profile.patch`.
   Block-device creation and mounting await the next RAM boot; NAND was not
   written.
+
+- **2026-11-30 — USB mass storage and partition detection work.** After adding
+  USB storage, SCSI, VFAT/ext4, and `block-mount` to the Nokia profile and
+  rebuilding, the user booted a new private calibrated RAM image and inserted
+  an 8 GB PNY USB drive. The kernel loaded `usb-storage`, detected the device,
+  created `/dev/sda` and `/dev/sda1`, and reported 15,702,016 sectors on the
+  disk. Read-only SSH confirmed the block nodes and loaded SCSI disk modules.
+  USB host, VBUS, mass-storage transport, and partition discovery now work on
+  the existing port. Filesystem type and mounting, safe removal, sustained
+  transfers, and the unpopulated second port remain untested. No NAND was
+  written.

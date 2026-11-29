@@ -3,7 +3,7 @@
   <desc id="desc">Rows show project areas. Green squares mark verified stages from hardware identified through stability testing. No area has completed stability testing yet.</desc>
   <rect width="1040" height="454" rx="12" fill="#0d1117"/>
   <text x="28" y="38" fill="#e6edf3" font-family="Arial, sans-serif" font-size="20" font-weight="700">Nokia G-2425G-A · OpenWrt progress</text>
-  <text x="28" y="61" fill="#8b949e" font-family="Arial, sans-serif" font-size="12">Verified development stages · RAM testing · updated 29 Nov 2026</text>
+  <text x="28" y="61" fill="#8b949e" font-family="Arial, sans-serif" font-size="12">Verified development stages · RAM testing · updated 30 Nov 2026</text>
 
   <g fill="#8b949e" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">
     <text x="325" y="95">Found</text>
@@ -34,7 +34,7 @@
     <text x="550" y="221">Phone association, DHCP and router ping verified</text>
     <text x="550" y="253">Factory calibration loads at boot; channel 36 reports 20 dBm</text>
     <text x="550" y="285">RI supplies working Ethernet and both radio MACs</text>
-    <text x="550" y="317">USB flash drive enumerates; storage driver is next</text>
+    <text x="550" y="317">8 GB PNY drive appears as /dev/sda and /dev/sda1</text>
     <text x="550" y="349">Monitor interface created; packet capture still untested</text>
     <text x="550" y="381">Board GPIO mapping and definitions remain to do</text>
     <text x="550" y="413">OpenWrt support has not been tested</text>
