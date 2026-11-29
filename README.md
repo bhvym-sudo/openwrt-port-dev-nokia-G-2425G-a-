@@ -1,191 +1,178 @@
-# Nokia G-2425G-A OpenWrt development notes
+# Nokia G-2425G-A OpenWrt port
 
-This folder is the working record for bringing up OpenWrt on a Nokia
-G-2425G-A ONT. OpenWrt has booted successfully from RAM using a Nokia-specific
-device tree. Development is still in the hardware validation stage; no image
-has been written to flash.
+OpenWrt boots from RAM on this Nokia ONT. The stock firmware and flash remain
+intact. This is a development image: the device tree has a read-only
+all-flash MTD view, so it is not ready for installation to NAND.
 
-## Where we are now
+For the chronological work log, see [PROGRESS.md](PROGRESS.md). Hardware
+inventory and bootloader notes are under [analysis](analysis/).
 
-- Stock firmware still boots, and its root shell is reachable by SSH.
-- A working 115200 8N1 UART connection shows both bootloader stages and Linux
-  boot messages. The second-stage `bootram>` prompt is accessible.
-- Stock flash partitions have been copied to `stock-backup/`, with sizes and
-  SHA-256 checksums recorded.
-- Hardware and bootloader observations are saved in `analysis/`.
-- Official OpenWrt source is checked out in `openwrt/`. The Nokia-specific
-  initramfs image booted successfully from RAM. It sees the full 256 MiB RAM
-  and initializes PCIe, NAND, and Ethernet. A follow-up build with WiFi
-  drivers and firmware selected is in progress; see the progress log below.
+## Current status
 
-The public Git repository tracks notes, scripts, and the small build
-configuration fragment in `configs/`. It excludes stock flash dumps, device
-configuration exports, passwords, logs, extracted binaries, and the separate
-upstream OpenWrt checkout. Those excluded files remain available locally.
-
-## What happened, in order
-
-1. **Stock access.** We obtained a root shell over the stock firmware's SSH
-   service. This let us read flash and inspect the running system without
-   changing its partitions.
-2. **UART troubleshooting.** The J431 three-pad header produced readable boot
-   output after correcting the wiring. A previous USB serial adapter's TX pin
-   measured roughly 4–6 V, so we used an ESP32 board as the 3.3 V serial
-   interface instead. The ESP32 was held in reset (`EN` to `GND`) so its USB
-   serial bridge could be used directly. UART signals cross: router TX to
-   adapter RX, router RX to adapter TX, and ground to ground. Do not connect
-   the adapter's 5 V power pin to the router.
-3. **Bootloader access.** The boot log revealed two bootloader stages. The
-   first stage has a bootloader-upgrade prompt; the second stage has a
-   three-second boot-command prompt. Pressing a key at the second prompt
-   invokes a hidden authorization check. Repeated Enter caused three failed
-   attempts and a reset loop. We analyzed the backed-up second-stage image,
-   corrected the password derivation, and verified entry to `bootram>`.
-   Details are in `analysis/bootloader-auth.md`; the derived password is kept
-   in the local `bootpasswd.txt` file.
-4. **Stock backup.** `backup-stock.sh` copied the non-overlapping MTD devices
-   over SSH into `stock-backup/`. `mtd4` is a rootfs subpartition inside
-   `mtd3`, so the script skips that duplicate range. It saves `/proc/mtd` and
-   checksums in `stock-backup/proc-mtd.txt` and `stock-backup/SHA256SUMS`.
-5. **Hardware inventory.** The stock boot log, PCI IDs, interfaces, device
-   tree, and other read-only observations were collected under
-   `analysis/stock-hardware/`. `analysis/hardware-summary.md` explains them.
-6. **OpenWrt source and initial generic build.** We cloned upstream OpenWrt `main` at commit
-   `9f5cd5e03`, selected the generic `econet/en7528` target with an initramfs,
-   ran `make defconfig`, updated and installed feeds, and started `make -j2`.
-   Feed and build logs are in `analysis/`.
-7. **Nokia RAM boot.** We added a Nokia G-2425G-A profile and device tree,
-   transferred its initramfs into RAM through `bootram>`, and jumped to it.
-   Linux identified the board, saw 256 MiB of RAM (about 242 MiB reported as
-   `MemTotal`), started four CPUs, and initialized NAND, PCIe, and Ethernet.
-   The test device tree exposes only one `all_flash` MTD entry; this is a
-   deliberate safety measure and is not a final flash partition map.
-8. **WiFi discovery.** PCI devices `14c3:7603` and `14c3:7663` are present,
-   but the first Nokia image had no matching driver modules or firmware and no
-   `iw` utility. The next build selects the MT7603 and MT7615e drivers, MT7663
-   AP firmware, and `iw` for testing.
-
-## Hardware observed so far
-
-| Part | Evidence |
+| Function | Result |
 | --- | --- |
-| SoC | EcoNet EN7528; stock Linux reports `econet,en751221` |
-| CPU | Four MIPS 1004Kc logical processors |
-| RAM | 256 MiB in bootloader; stock Linux uses 240 MiB |
-| Flash | 256 MiB Micron MT29F2G01 SPI NAND; 128 KiB erase blocks |
-| 2.4 GHz Wi-Fi | PCI ID `14c3:7603`; device enumerates, OpenWrt driver not yet tested |
-| 5 GHz Wi-Fi | PCI ID `14c3:7663`; device enumerates, OpenWrt driver not yet tested |
-| Network | Four stock LAN interfaces (`eth0`–`eth3`); optical `pon` interface |
+| RAM boot and console | Works at 115200 8N1; four MIPS CPUs and 256 MiB RAM detected |
+| NAND | 256 MiB Micron SPI NAND detected; Nokia partition layout still needs validation |
+| Wired LAN | DSA switch and LAN bridge work; lan4 has a 1 Gbps link; lan1–lan3 need physical tests |
+| LAN DHCP and SSH | Computer received 192.168.1.123/24 and logged in as root over wired SSH |
+| 2.4 GHz radio | MT7603 WPA2 AP works; phone received DHCP and replied to 3/3 router pings |
+| 5 GHz radio | MT7663 WPA2 AP connects and gives DHCP; live factory EEPROM load raised reported AP power from 3 to 20 dBm; phone reported five bars at the prior one-bar location |
+| USB | Controller exists in the SoC tree but is disabled in the Nokia device tree; no USB devices enumerate |
+| LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
+| Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
 
-The stock device tree is sparse and does not tell us the Nokia board's full
-LAN mapping, LEDs, buttons, or NAND partition layout. The optical stack uses
-proprietary stock software; OpenWrt booting successfully would not by itself
-establish working GPON service.
+The Nokia board network defaults now bridge the switch's physical lan1–lan4
+ports. Physical traffic has been confirmed only on lan4. The 2.4 GHz MAC is
+currently random. The 5 GHz radio originally reported 3 dBm; a stock MT7663
+EEPROM from the config UBI image raised its PHY limit to 20 dBm in a live SSH
+test. The restarted AP also reports 20 dBm and is bridged to LAN. The EEPROM
+supplies MAC `00:0c:43:26:60:00`; its uniqueness and board mapping need
+verification. The phone showed five signal bars where it previously showed
+one. Post-calibration association, DHCP, and throughput still need a separate
+check.
 
-## Important files
+## Build the RAM image
 
-| Path | Purpose |
-| --- | --- |
-| `nokia-uart.log` | Captured serial boot output |
-| `stock-backup/` | Raw stock flash reads; keep these private and unchanged |
-| `analysis/bootloader-auth.md` | Explanation of bootloader authorization and observed commands |
-| `analysis/bootram-help.txt` | `bootram>` help output |
-| `analysis/bootram-mtd.txt` | Bootloader's partition report |
-| `analysis/hardware-summary.md` | Hardware findings and limits |
-| `analysis/stock-hardware/` | Read-only stock inventory and live device tree |
-| `analysis/send-xmodem.py` | Local XMODEM-CRC sender for the bootloader's RAM receiver |
-| `openwrt/.config` | Current Nokia EN7528 initramfs build configuration and selected packages |
-| `configs/en7528-generic-initramfs.config` | Shareable minimal target selection |
-| `analysis/build.log` | Completed OpenWrt build output |
+The OpenWrt checkout and selected Nokia profile are in [openwrt](openwrt/).
+The build includes the MT7603 and MT7615e drivers, MT7663 AP firmware, and
+iw. The Nokia source changes are also exported as a standalone patch in
+[patches](patches/) because `openwrt/` is a separate Git checkout excluded
+from this repository. Run the build yourself from a computer terminal:
 
-The bootloader's `mtd` output contains calculated inactive-image addresses
-that exceed the physical 256 MiB NAND size. **Do not use those addresses as
-flash destinations.** The generic OpenWrt device tree also contains broad
-placeholder NAND ranges. Neither is a Nokia-specific flash map.
+~~~sh
+cd ~/Desktop/nokia-G-2425G-a/openwrt
+set -o pipefail
+make -j2 2>&1 | tee ../analysis/build-network-dsa.log
+~~~
 
-## Current next steps
+The test image is:
 
-1. Confirm both WiFi radios finish firmware startup and are visible to `iw`.
-2. Test radio operation and then check Ethernet ports, USB, LEDs, and other
-   board hardware.
-3. Refine the device tree and OpenWrt profile from test results. Keep flash
-   installation out of scope until the NAND partition map and recovery path
-   have been independently verified.
+~~~text
+openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga-initramfs-kernel.bin
+~~~
 
-## Project target
+## Upload and boot from RAM
 
-The goal is to bring up as much of the Nokia G-2425G-A hardware and software
-as practical, including both WiFi radios, all LAN ports, USB, LEDs and buttons,
-and the optical/GPON interface if support can be developed. A good stable
-version should at least provide dependable WiFi, LAN, USB, LEDs, SSH access,
-and file transfer (FTP as requested). Validate these functions before planning
-a persistent flash installation.
+1. Open the 115200 baud UART console and enter the second-stage bootloader's
+   bootram prompt. See [bootloader notes](analysis/bootloader-auth.md) for the
+   previously verified access method.
+2. Exit picocom so the sender can open /dev/ttyUSB0.
+3. From the project directory, run:
 
-An optional add-on idea is a small status display connected through USB. A
-four-pin 0.96-inch OLED is commonly an I2C device, so it would need a USB-to-I2C
-bridge or a small MCU (for example, an ESP32) between the router and display;
-the OLED must not be wired directly to USB data pins. First validate USB host
-support and identify the OLED pinout/controller.
+~~~sh
+cd ~/Desktop/nokia-G-2425G-a
+python3 analysis/send-xmodem.py \
+  openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga-initramfs-kernel.bin \
+  0x80020000 --port /dev/ttyUSB0
+~~~
 
-No OpenWrt image has been written to the router's flash during this work.
+The sender issues the bootloader's xmdm command and transfers the image.
+After it reports that the transfer was acknowledged, reopen picocom:
 
-## Build record
+~~~sh
+picocom -b 115200 --flow n /dev/ttyUSB0
+~~~
 
-The initial generic and Nokia-specific initramfs builds were launched from
-`openwrt/`. Their images are test artifacts, not flash upgrades. The current
-WiFi package build uses the same tree and incremental build cache. We are
-keeping progress notes and build configuration as development history; there
-is no need to publish every intermediate image.
+At the bootram prompt, run:
 
-The current package selections are:
+~~~text
+jump 80020000
+~~~
 
-```sh
-CONFIG_PACKAGE_kmod-mt7603=y
-CONFIG_PACKAGE_kmod-mt7615e=y
-CONFIG_PACKAGE_kmod-mt7663-firmware-ap=y
-CONFIG_PACKAGE_iw=y
-```
+The image and any settings made in it disappear when the router is powered
+off. Set the root password again with passwd after each RAM boot. To avoid
+confusing OpenWrt's SSH host key with the stock firmware's key at the same
+address, connect from the wired computer with:
 
-### Progress log
+~~~sh
+ssh -o HostKeyAlias=nokia-openwrt-ram -o CheckHostIP=no root@192.168.1.1
+~~~
 
-- **2026-11-29 — Nokia RAM boot verified.** The Nokia profile booted from
-  RAM. `/proc/meminfo` reported `MemTotal: 247936 kB`; no OOM events appeared
-  in the supplied log. `/proc/mtd` showed only the intentionally broad,
-  non-final `all_flash` entry. PCI enumerated both WiFi devices, but the image
-  lacked their drivers/firmware and `iw`.
-- **2026-11-29 — WiFi-enabled build completed (reported).** Selected
-  `kmod-mt7603`, `kmod-mt7615e`, `mt7663-firmware-ap`, and `iw`. The user
-  reports that `make` finished. The manifest confirms `kmod-mt7603`,
-  `kmod-mt7615e`, `kmod-mt7663-firmware-ap`, and `iw`. The image is
-  7,631,204 bytes (XMODEM length `747164` hex) and is ready for another
-  RAM-only boot test.
-- **2026-11-29 — WiFi image transferred to RAM.** The bootloader memory words
-  at `0x80020000` and `0x80767160` match the first and final words of the
-  7,631,204-byte image. Ready to test by jumping to the image; no flash was
-  written.
-- **2026-11-29 — WiFi-enabled image booted from RAM.** Both PCI radios bound to
-  `mt7603e` and `mt7615e`. The MT7603 firmware reports initialization complete.
-  The MT7663 driver began loading firmware, selecting its `rebb` fallback
-  after the preferred `mt7663pr2h.bin` file was not found; final radio state
-  still needs checking. No flash was written.
-- **2026-11-29 — Storage check.** Workspace used about 12 GB; filesystem had
-  about 130 GB free. Most space is generated OpenWrt build output/cache. Keep
-  it during active development to make incremental rebuilds faster. Keep the
-  stock backup unchanged.
-- **2026-11-29 — Project goal clarified.** Try to support all feasible device
-  functions, including GPON where possible. The user's stable baseline target
-  is working radios, LAN, USB, LEDs, SSH, and file transfer.
-- **2026-11-29 — Display add-on idea.** Explore a USB-connected MCU driving a
-  four-pin I2C OLED as a router status display, after USB host support is
-  validated and the OLED interface is identified.
+## Test the recovered 5 GHz calibration
 
-To inspect the completed build log and images:
+The extracted stock EEPROM is private and ignored by Git. The patch in
+`openwrt/package/kernel/mt76/patches/999-mt7615-nokia-eeprom-firmware.patch`
+lets the MT7663 driver load it from `/lib/firmware/mediatek/` on this Nokia
+board. This is a temporary, RAM-only driver test. Rebuild only the mt76
+package from the computer:
 
-```sh
-cd /home/tenebris/Desktop/nokia-G-2425G-a
-tail -50 analysis/build.log
-ls -lh openwrt/bin/targets/econet/en7528/
-```
+~~~sh
+cd ~/Desktop/nokia-G-2425G-a/openwrt
+make package/kernel/mt76/clean
+make package/kernel/mt76/compile -j2 V=s
+~~~
 
-Further OpenWrt changes can be built from `openwrt/` with `make -j2`; most
-already-built tools are reused.
+Then transfer the private EEPROM and new `mt7615-common.ko` over SSH to the
+running RAM image. From the project directory on the computer:
+
+~~~sh
+cd ~/Desktop/nokia-G-2425G-a
+ssh -T -o HostKeyAlias=nokia-openwrt-ram -o CheckHostIP=no root@192.168.1.1 \
+  'cat > /lib/firmware/mediatek/nokia-g2425ga-mt7663-eeprom.bin' \
+  < analysis/stock-hardware/config-ubi/0/configs/bin_ac/RT30xxEEPROM.bin
+ssh -T -o HostKeyAlias=nokia-openwrt-ram -o CheckHostIP=no root@192.168.1.1 \
+  'cat > /tmp/mt7615-common.test.ko' \
+  < openwrt/build_dir/target-mipsel_24kc_musl/linux-econet_en7528/mt76-2026.10.28~0936617d/mt7615/mt7615-common.ko
+~~~
+
+From a router SSH shell, run these commands one at a time and stop if any
+module removal or load fails:
+
+~~~sh
+cp /lib/modules/$(uname -r)/mt7615-common.ko /tmp/mt7615-common.stock.ko
+wifi down radio1
+rmmod mt7615e
+rmmod mt7615-common
+cp /tmp/mt7615-common.test.ko /lib/modules/$(uname -r)/mt7615-common.ko
+modprobe mt7615e
+wifi up radio1
+dmesg | grep -E 'Nokia MT7663|mt7615e' | tail -20
+iw phy phy1 info | grep -A8 '5180.0 MHz'
+~~~
+
+The stock firmware and NAND are untouched. The driver log confirmed `loaded
+Nokia MT7663 factory EEPROM`, and the PHY channel-36 power limit rose from
+3 to 20 dBm. The phone showed five bars at the prior one-bar location. The
+RAM changes disappear after power-off.
+
+If a live module reload is unsuccessful, a private RAM image can be built
+from the existing kernel image without running `make`:
+
+~~~sh
+cd ~/Desktop/nokia-G-2425G-a
+python3 analysis/make-calibrated-ram-image.py \
+  analysis/stock-hardware/config-ubi/0/configs/bin_ac/RT30xxEEPROM.bin \
+  openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga-initramfs-kernel.bin \
+  analysis/calibration/private/nokia-5g-calibrated-initramfs.bin
+~~~
+
+Upload that output file with the XMODEM sender, then jump to `80020000` as
+above. Check `iw phy phy1 info` and 5 GHz signal strength. Do not publish the
+test image: it contains this device's factory EEPROM and MAC address.
+
+Quick checks on the running router:
+
+~~~sh
+cat /proc/meminfo | head
+cat /proc/mtd
+ip link
+brctl show
+iw phy
+iw dev
+~~~
+
+## Next work
+
+1. Check calibrated 5 GHz phone association, DHCP, throughput, and stability;
+   test physical lan1–lan3 ports.
+2. Map USB power, LEDs, and buttons,
+   then add their Nokia device-tree definitions.
+3. Find the board's factory MAC and radio calibration data. Build a verified
+   Nokia NAND partition map and recovery procedure before considering a
+   persistent flash image.
+4. Add a web UI or file transfer service and investigate GPON after the core
+   network is stable.
+
+Stock backups are in the local stock-backup directory; keep them private and
+unchanged. The current OpenWrt device tree deliberately exposes NAND as a
+single read-only all_flash partition.

@@ -1,0 +1,182 @@
+diff --git a/package/kernel/mt76/patches/999-mt7615-nokia-eeprom-firmware.patch b/package/kernel/mt76/patches/999-mt7615-nokia-eeprom-firmware.patch
+new file mode 100644
+index 000000000..a5518b0a0
+--- /dev/null
++++ b/package/kernel/mt76/patches/999-mt7615-nokia-eeprom-firmware.patch
+@@ -0,0 +1,62 @@
++--- a/mt7615/eeprom.c
+++++ b/mt7615/eeprom.c
++@@ -6,6 +6,7 @@
++  */
++ 
++ #include <linux/of.h>
+++#include <linux/firmware.h>
++ #include "mt7615.h"
++ #include "eeprom.h"
++ 
++@@ -71,6 +72,38 @@
++ 	return 0;
++ }
++ 
+++/* Temporary RAM-boot support for the Nokia's UBIFS-stored factory EEPROM. */
+++static int mt7663_nokia_eeprom_load(struct mt7615_dev *dev)
+++{
+++	const struct firmware *fw;
+++	int ret;
+++
+++	if (!is_mt7663(&dev->mt76) ||
+++	    !of_machine_is_compatible("nokia,g-2425g-a"))
+++		return 0;
+++
+++	ret = request_firmware(&fw, "mediatek/nokia-g2425ga-mt7663-eeprom.bin",
+++			       dev->mt76.dev);
+++	if (ret) {
+++		dev_warn(dev->mt76.dev, "Nokia MT7663 EEPROM file unavailable: %d\n",
+++			 ret);
+++		return 0;
+++	}
+++
+++	if (fw->size != MT7663_EEPROM_SIZE ||
+++	    get_unaligned_le16(fw->data) != 0x7663) {
+++		dev_err(dev->mt76.dev, "invalid Nokia MT7663 EEPROM file\n");
+++		release_firmware(fw);
+++		return -EINVAL;
+++	}
+++
+++	memcpy(dev->mt76.eeprom.data, fw->data, fw->size);
+++	release_firmware(fw);
+++	dev_info(dev->mt76.dev, "loaded Nokia MT7663 factory EEPROM\n");
+++
+++	return 1;
+++}
+++
++ static int mt7615_eeprom_load(struct mt7615_dev *dev, u32 addr)
++ {
++ 	int ret;
++@@ -80,6 +113,12 @@
++ 	ret = mt76_eeprom_init(&dev->mt76, MT7615_EEPROM_FULL_SIZE);
++ 	if (ret < 0)
++ 		return ret;
+++
+++	ret = mt7663_nokia_eeprom_load(dev);
+++	if (ret < 0)
+++		return ret;
+++	if (ret > 0)
+++		return 0;
++ 
++ 	return mt7615_efuse_init(dev, addr);
++ }
+diff --git a/target/linux/econet/base-files/etc/board.d/02_network b/target/linux/econet/base-files/etc/board.d/02_network
+index 8bb6b25b0..b23a536ad 100644
+--- a/target/linux/econet/base-files/etc/board.d/02_network
++++ b/target/linux/econet/base-files/etc/board.d/02_network
+@@ -10,6 +10,7 @@ econet_setup_interfaces()
+ 	dasan,h660gm-a-airtel|\
+ 	dasan,h660gm-a-generic|\
+ 	econet,en7528-generic|\
++	nokia,g-2425g-a|\
+ 	jiofiber,jcow407|\
+ 	jiofiber,jcow414)
+ 		ucidef_set_interface_lan "lan1 lan2 lan3 lan4"
+diff --git a/target/linux/econet/dts/en7528_nokia_g2425ga.dts b/target/linux/econet/dts/en7528_nokia_g2425ga.dts
+new file mode 100644
+index 000000000..62fd9b783
+--- /dev/null
++++ b/target/linux/econet/dts/en7528_nokia_g2425ga.dts
+@@ -0,0 +1,78 @@
++// SPDX-License-Identifier: GPL-2.0
++
++/dts-v1/;
++
++#include "en7528.dtsi"
++
++/ {
++	model = "Nokia G-2425G-A";
++	compatible = "nokia,g-2425g-a", "econet,en7528";
++
++	memory@0 {
++		device_type = "memory";
++		reg = <0x00000000 0x10000000>;
++	};
++
++	chosen {
++		stdout-path = "serial0:115200n8";
++		/* Match the stock kernel's reserved high memory region. */
++		linux,usable-memory-range = <0x00020000 0x0efe0000>;
++	};
++
++	aliases {
++		serial0 = &uart;
++	};
++};
++
++&pcie0 {
++	status = "okay";
++};
++
++&pcie1 {
++	status = "okay";
++};
++
++&gmac0 {
++	status = "okay";
++};
++
++&switch {
++	status = "okay";
++};
++
++&gsw_port1 {
++	label = "lan1";
++	status = "okay";
++};
++
++&gsw_port2 {
++	label = "lan2";
++	status = "okay";
++};
++
++&gsw_port3 {
++	label = "lan3";
++	status = "okay";
++};
++
++&gsw_port4 {
++	label = "lan4";
++	status = "okay";
++};
++
++&nand {
++	status = "okay";
++
++	partitions {
++		compatible = "fixed-partitions";
++		#address-cells = <1>;
++		#size-cells = <1>;
++
++		/* RAM-boot testing only: expose flash as one read-only MTD. */
++		partition@0 {
++			label = "all_flash";
++			reg = <0x0 0x10000000>;
++			read-only;
++		};
++	};
++};
+diff --git a/target/linux/econet/image/en7528.mk b/target/linux/econet/image/en7528.mk
+index 7affa0431..4ba15aafc 100644
+--- a/target/linux/econet/image/en7528.mk
++++ b/target/linux/econet/image/en7528.mk
+@@ -7,6 +7,13 @@ define Device/en7528_generic
+ endef
+ TARGET_DEVICES += en7528_generic
+ 
++define Device/nokia_g2425ga
++  DEVICE_VENDOR := Nokia
++  DEVICE_MODEL := G-2425G-A
++  DEVICE_DTS := en7528_nokia_g2425ga
++endef
++TARGET_DEVICES += nokia_g2425ga
++
+ define Device/dasan_h660gm-a
+   $(call Device/tclinux-ubi)
+   DEVICE_VENDOR := DASAN

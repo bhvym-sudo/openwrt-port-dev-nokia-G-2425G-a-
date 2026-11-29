@@ -1,0 +1,241 @@
+# Development log
+
+This is the chronological record for the Nokia G-2425G-A OpenWrt port. The
+[README](README.md) contains the current status and commands for rebuilding
+and testing the RAM image. All OpenWrt boots recorded here used RAM; no
+OpenWrt image has been written to flash.
+
+## Initial work
+
+1. **Stock access.** We obtained a root shell over the stock firmware's SSH
+   service. This let us read flash and inspect the running system without
+   changing its partitions.
+2. **UART troubleshooting.** The J431 three-pad header produced readable boot
+   output after correcting the wiring. A previous USB serial adapter's TX pin
+   measured roughly 4–6 V, so we used an ESP32 board as the 3.3 V serial
+   interface instead. The ESP32 was held in reset (`EN` to `GND`) so its USB
+   serial bridge could be used directly. UART signals cross: router TX to
+   adapter RX, router RX to adapter TX, and ground to ground. Do not connect
+   the adapter's 5 V power pin to the router.
+3. **Bootloader access.** The boot log revealed two bootloader stages. The
+   first stage has a bootloader-upgrade prompt; the second stage has a
+   three-second boot-command prompt. Pressing a key at the second prompt
+   invokes a hidden authorization check. Repeated Enter caused three failed
+   attempts and a reset loop. We analyzed the backed-up second-stage image,
+   corrected the password derivation, and verified entry to `bootram>`.
+   Details are in `analysis/bootloader-auth.md`; the derived password is kept
+   in the local `bootpasswd.txt` file.
+4. **Stock backup.** `backup-stock.sh` copied the non-overlapping MTD devices
+   over SSH into `stock-backup/`. `mtd4` is a rootfs subpartition inside
+   `mtd3`, so the script skips that duplicate range. It saves `/proc/mtd` and
+   checksums in `stock-backup/proc-mtd.txt` and `stock-backup/SHA256SUMS`.
+5. **Hardware inventory.** The stock boot log, PCI IDs, interfaces, device
+   tree, and other read-only observations were collected under
+   `analysis/stock-hardware/`. `analysis/hardware-summary.md` explains them.
+6. **OpenWrt source and initial generic build.** We cloned upstream OpenWrt `main` at commit
+   `9f5cd5e03`, selected the generic `econet/en7528` target with an initramfs,
+   ran `make defconfig`, updated and installed feeds, and started `make -j2`.
+   Feed and build logs are in `analysis/`.
+7. **Nokia RAM boot.** We added a Nokia G-2425G-A profile and device tree,
+   transferred its initramfs into RAM through `bootram>`, and jumped to it.
+   Linux identified the board, saw 256 MiB of RAM (about 242 MiB reported as
+   `MemTotal`), started four CPUs, and initialized NAND, PCIe, and Ethernet.
+   The test device tree exposes only one `all_flash` MTD entry; this is a
+   deliberate safety measure and is not a final flash partition map.
+8. **WiFi discovery.** PCI devices `14c3:7603` and `14c3:7663` are present,
+   but the first Nokia image had no matching driver modules or firmware and no
+   `iw` utility. The next build selects the MT7603 and MT7615e drivers, MT7663
+   AP firmware, and `iw` for testing.
+
+## Dated progress
+
+- **2026-11-29 — Nokia RAM boot verified.** The Nokia profile booted from
+  RAM. `/proc/meminfo` reported `MemTotal: 247936 kB`; no OOM events appeared
+  in the supplied log. `/proc/mtd` showed only the intentionally broad,
+  non-final `all_flash` entry. PCI enumerated both WiFi devices, but the image
+  lacked their drivers/firmware and `iw`.
+- **2026-11-29 — WiFi-enabled build completed (reported).** Selected
+  `kmod-mt7603`, `kmod-mt7615e`, `mt7663-firmware-ap`, and `iw`. The user
+  reports that `make` finished. The manifest confirms `kmod-mt7603`,
+  `kmod-mt7615e`, `kmod-mt7663-firmware-ap`, and `iw`. The image is
+  7,631,204 bytes (XMODEM length `747164` hex) and is ready for another
+  RAM-only boot test.
+- **2026-11-29 — WiFi image transferred to RAM.** The bootloader memory words
+  at `0x80020000` and `0x80767160` match the first and final words of the
+  7,631,204-byte image. Ready to test by jumping to the image; no flash was
+  written.
+- **2026-11-29 — WiFi-enabled image booted from RAM.** Both PCI radios bound to
+  `mt7603e` and `mt7615e`. The MT7603 firmware reports initialization complete.
+  The MT7663 driver selected its `rebb` firmware fallback and registered a
+  wireless PHY. `iw phy` now shows the radios and their 2.4/5 GHz capabilities;
+  `iw dev` is empty because both generated AP interfaces are disabled in
+  `/etc/config/wireless`. Both drivers reported random MAC addresses, and the
+  5 GHz PHY reports 3 dBm while the current world regulatory rules allow up to
+  20 dBm on some channels, so MAC/calibration/power behavior still needs
+  investigation. No flash was written.
+- **2026-11-29 — Wireless config inspected.** The generated `radio0` (2.4 GHz)
+  and `radio1` (5 GHz) APs both have `disabled='1'`; regulatory domain is the
+  generic world domain `00`. Next test: enable a secured 2.4 GHz AP on channel
+  1, then investigate 5 GHz power and stock MAC/calibration data separately.
+- **2026-11-29 — 2.4 GHz AP started.** Enabling `radio0` produced interface
+  `phy0-ap0` in AP mode on channel 1 (2412 MHz), 20 MHz width, with reported
+  20 dBm transmit power. Kernel logs showed repeated bridge state transitions,
+  but `iw dev` confirms the AP interface exists. Next verify a client can see
+  and associate with it; no flash was written.
+- **2026-11-29 — WiFi association and LAN diagnosis.** UART logs show the
+  phone authenticated, associated, and completed the WPA2 four-way handshake
+  twice, then disconnected. This rules out a wrong WPA2 key as the immediate
+  failure. On follow-up inspection, `br-lan` had only `eth0` as a bridge port;
+  `phy0-ap0` was up but absent from the bridge. Hostapd logged
+  `Failed to add interface phy0-ap0 into bridge br-lan: Invalid argument`,
+  and no DHCP client exchange was logged. The likely issue is AP-to-LAN bridge
+  integration, which explains association without usable network access. LAN
+  itself is `192.168.1.1/24`, and dnsmasq/odhcpd are running with a DHCP pool.
+  Next diagnose why netifd/hostapd is not adding the AP interface to `br-lan`;
+  do not write the image to flash.
+- **2026-11-29 — SSH status.** Dropbear is enabled and listening on TCP port 22
+  on all IPv4 addresses, including `192.168.1.1`. The image has no root
+  password set, so set one from the UART console before attempting normal
+  password-based SSH. Also ensure the client is attached to the router's
+  `192.168.1.0/24` LAN; the development workstation's usual network route may
+  not reach this isolated address.
+- **2026-11-29 — Ethernet/bridge root cause found; source fix prepared.** On
+  the RAM boot, `ip link` showed all four DSA switch user ports (`lan1` through
+  `lan4`) down, while `br-lan` contained only CPU-facing `eth0`. The Nokia
+  compatible string was missing from `target/linux/econet/base-files/etc/board.d/02_network`,
+  so OpenWrt fell through to the generic `eth0` LAN setup. Added
+  `nokia,g-2425g-a` to the existing DSA-board list so defaults bridge
+  `lan1 lan2 lan3 lan4`. This likely also addresses the AP bridge failure;
+  rebuild and RAM-only test are pending. The router was powered off, clearing
+  the previous RAM image and the runtime root password set during that session.
+  No flash was written.
+- **2026-11-29 — Nokia DSA fix RAM boot verified.** The rebuilt Nokia image
+  booted from RAM. Kernel messages show all four DSA user ports added to
+  `br-lan`; `lan4` negotiated 1 Gbps and entered forwarding state. The host
+  received DHCP address `192.168.1.123/24` on its wired interface and routed
+  `192.168.1.1` directly over that link. Ping returned 2/2 replies and TCP
+  port 22 accepted a connection. LAN, DHCP, and SSH service reachability are
+  now verified; password login and WiFi bridging remain to test. No flash was
+  written.
+- **2026-11-29 — Storage check.** Workspace used about 12 GB; filesystem had
+  about 130 GB free. Most space is generated OpenWrt build output/cache. Keep
+  it during active development to make incremental rebuilds faster. Keep the
+  stock backup unchanged.
+- **2026-11-29 — Project goal clarified.** Try to support all feasible device
+  functions, including GPON where possible. The user's stable baseline target
+  is working radios, LAN, USB, LEDs, SSH, and file transfer.
+- **2026-11-29 — Display add-on idea.** Explore a USB-connected MCU driving a
+  four-pin I2C OLED as a router status display, after USB host support is
+  validated and the OLED interface is identified.
+
+- **2026-11-29 — SSH login confirmed.** After the Nokia DSA network-default
+  fix, the user set a root password in the new RAM session and connected over
+  SSH from a computer on the wired LAN. The workstation received a DHCP
+  address from OpenWrt and ping and TCP port 22 checks passed. Only `lan4` has
+  been physically validated so far. The new WiFi-to-LAN bridge path remains
+  untested.
+
+- **2026-11-29 — Source review of remaining board support.** The EN7528 SoC
+  tree defines a USB controller, but it is disabled and the Nokia device tree
+  does not enable it or describe its VBUS control. The Nokia tree also has no
+  board-specific LEDs or button nodes. These require board mapping and runtime
+  validation; no new image build was started for them.
+
+- **2026-11-29 — Live SSH reconnaissance after DSA fix.** Password login from
+  the wired workstation succeeded. `br-lan` is up at `192.168.1.1/24`, contains
+  `lan1`–`lan4`, and `lan4` has carrier; the other three ports had no cable
+  during inspection. `MemTotal` is 247936 kB with 152076 kB available at the
+  time of the check. Both `mt7603e` and `mt7615e` are loaded, and the boot log
+  confirms their firmware started. Both default AP interfaces are disabled,
+  so `iw dev` is empty in this boot. No USB devices enumerate, and only the two
+  radio driver LEDs appear in `/sys/class/leds`. Dropbear listens on port 22;
+  `dnsmasq` listens on the LAN. No FTP server binary was found. The running
+  root filesystem is tmpfs and `/proc/mtd` exposes only `all_flash`, consistent
+  with the RAM-only image. WiFi client connectivity, USB, board LEDs, buttons,
+  FTP, and GPON remain unverified or unsupported.
+
+- **2026-11-29 — 2.4 GHz WiFi client test passed.** The MT7603 AP was enabled
+  with WPA2 as `Nokia-OpenWrt-Test`. The phone connected; `iw` reported its
+  station authenticated, associated, and authorized, with RX and TX packets.
+  `dnsmasq` assigned it `192.168.1.161`, and `brctl show` confirmed `phy0-ap0`
+  is a member of `br-lan` alongside `lan1`–`lan4`. This verifies AP association,
+  bridging, and DHCP after the DSA board-default fix. HTTP or SSH traffic from
+  the phone to `192.168.1.1` has not yet been reported. The AP configuration
+  is in RAM and will be lost on power off.
+
+- **2026-11-29 — IP traffic and HTTP clarified.** The phone's browser could
+  not open `http://192.168.1.1`. Live `netstat` showed no listener on TCP 80,
+  and a wired `curl` received a connection failure as well, so this does not
+  indicate a WiFi failure. From the router, three pings to the phone's DHCP
+  address `192.168.1.161` all succeeded, confirming IP traffic over the AP.
+  A separate wired-host-to-phone ping got no replies; the reason is not yet
+  established and is not needed to explain the router's missing HTTP service.
+
+- **2026-11-29 — 5 GHz AP connects; low power investigated.** The MT7663 AP
+  started on channel 36 at 80 MHz. The phone authenticated, associated, and
+  completed the WPA2 handshake, received DHCP address `192.168.1.182`, and
+  `phy1-ap0` joined `br-lan`. The radio reports only 3 dBm; the phone saw one
+  signal bar and `iw` showed about -77 dBm at the router. The mt76 driver
+  derives its channel power from EEPROM calibration bytes. The running
+  phy1 debugfs EEPROM/OTP views begin with zeros, and both radios use random
+  MACs. The Nokia device tree has no EEPROM NVMEM mapping. A read-only scan of
+  the complete 256 MiB NAND for aligned plain MT7663 EEPROM headers found no
+  convincing candidate outside firmware image contents. The factory data
+  source remains unidentified; do not guess or override transmit power values.
+
+- **2026-11-29 — Factory 5 GHz EEPROM recovered.** Offline extraction of the
+  stock `mtd6-config.bin` UBI filesystem found
+  `configs/bin_ac/RT30xxEEPROM.bin`: exactly 1,536 bytes, MT7663 header
+  `63 76`, a valid unicast MAC, and nonzero channel-36 power fields (43 in
+  half-dBm units for both chains). The generic `configs/RT30xxEEPROM.bin` is a
+  separate 512-byte radio EEPROM. The extracted tree includes credentials and
+  is Git-ignored. Added `analysis/make-calibrated-ram-image.py` to inject the
+  device-specific MT7663 bytes into the existing initramfs DTB under PCIe
+  slot1's WiFi node for a private RAM-only test. In-memory image validation
+  passed; the test image has not yet been written or booted. This does not yet
+  establish a distributable calibration-loading method.
+
+- **2026-11-29 — Live SSH calibration test prepared.** The running initramfs
+  root filesystem is writable tmpfs, and `mt7615-common.ko` and `mt7615e.ko`
+  are loadable modules. A new local mt76 patch loads a private
+  `mediatek/nokia-g2425ga-mt7663-eeprom.bin` firmware file only on the Nokia
+  MT7663, validates its 1,536-byte length and `0x7663` signature, then uses
+  it as EEPROM data. The patch passes `patch --dry-run` against the current
+  source. A whole-image upload is unnecessary for this test: rebuild the mt76
+  package, copy the module and private EEPROM over SSH, and reload only the
+  5 GHz modules. Build, runtime module load, and RF power remain untested.
+  The private EEPROM must stay out of Git and public images.
+
+- **2026-11-29 — Live 5 GHz EEPROM load confirmed.** The user rebuilt mt76,
+  transferred the 1,536-byte private EEPROM and new `mt7615-common.ko` over
+  SSH, then unloaded and reloaded the MT7615 modules. Source and destination
+  SHA-256 hashes matched. The driver printed `loaded Nokia MT7663 factory
+  EEPROM`; the re-enumerated radio is `phy2`, and channel 36 now reports
+  20 dBm rather than 3 dBm. The loaded MAC is `00:0c:43:26:60:00`, which
+  may be a generic EEPROM default; do not assume it is a unique board MAC.
+  `rmmod mt7615e` emitted kernel WARN traces from NAPI/page-pool teardown,
+  although the module subsequently loaded. Avoid repeated live unloads until
+  investigated. The 5 GHz AP and phone range still need retesting. All
+  runtime changes remain in RAM; NAND was not touched.
+
+- **2026-11-29 — Calibrated 5 GHz AP restarted.** `wifi up radio1` created
+  `phy2-ap0` on channel 36 at 80 MHz, and `iw dev` reports 20 dBm transmit
+  power. `hostapd` reached `AP-ENABLED`, and the interface entered forwarding
+  state in `br-lan`. No station was associated at the time of the SSH check.
+  Phone signal, DHCP, and traffic after calibration remain to be tested.
+
+- **2026-11-29 — Calibrated 5 GHz range improved.** The user reported five
+  phone signal bars for `Nokia-OpenWrt-5G-Test` from the same location that
+  previously showed one bar. This matches the AP's reported increase from
+  3 to 20 dBm after loading the recovered EEPROM. A later read-only SSH check
+  showed no associated station at that instant; the existing DHCP lease was
+  from before the module reload. Confirm post-calibration association, a new
+  DHCP lease, traffic, and sustained stability separately.
+
+- **2026-11-29 — Source and documentation checkpoint.** The Nokia device
+  tree, LAN defaults, RAM image profile, and temporary MT7663 EEPROM loader
+  were committed in the separate OpenWrt checkout as `725b5ca56`. A patch
+  export is kept under `patches/` in the project repository. This log remains
+  chronological: new findings are appended here, while the README summarizes
+  the current state and repeatable commands. Private EEPROM and stock backup
+  files remain excluded from Git.
