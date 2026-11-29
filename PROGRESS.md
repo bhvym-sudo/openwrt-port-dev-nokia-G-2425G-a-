@@ -353,3 +353,11 @@ OpenWrt image has been written to flash.
   the existing port. Filesystem type and mounting, safe removal, sustained
   transfers, and the unpopulated second port remain untested. No NAND was
   written.
+
+- **2026-11-30 — USB FAT32 read-only mount verified.** The user mounted
+  `/dev/sda1` at `/mnt/usb` with `-o ro`. Listing the mounted volume showed
+  Ubuntu installer contents (`EFI`, `boot`, `casper`, `dists`, `pool`, and
+  `md5sum.txt`). This confirms filesystem driver support and successful
+  read-only file access on the populated USB port. Write performance, safe
+  removal, sustained transfers, and the unpopulated second port remain
+  untested. NAND was not written.

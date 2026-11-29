@@ -19,7 +19,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | 5 GHz radio | MT7663 WPA2 AP connects and gives DHCP; live factory EEPROM load raised reported AP power from 3 to 20 dBm; phone reported five bars at the prior one-bar location |
 | 5 GHz monitor | `mon0` can be created and brought up alongside the AP; packet capture remains to test, and independent channel change returned `Resource busy` while the AP was active |
 | Factory MACs | RI-backed wired and both radio MACs verified: LAN `ac:37:28:6f:1a:b0`, 2.4 GHz `...:b9`, 5 GHz `...:bd` |
-| USB | PNY 8 GB flash drive enumerates as `/dev/sda` with partition `/dev/sda1`; filesystem mounting remains to test |
+| USB | PNY 8 GB FAT32 drive enumerates as `/dev/sda1` and mounts read-only; file listing works |
 | LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
 | Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
 

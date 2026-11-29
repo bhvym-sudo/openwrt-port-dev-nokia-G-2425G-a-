@@ -34,7 +34,7 @@
     <text x="550" y="221">Phone association, DHCP and router ping verified</text>
     <text x="550" y="253">Factory calibration loads at boot; channel 36 reports 20 dBm</text>
     <text x="550" y="285">RI supplies working Ethernet and both radio MACs</text>
-    <text x="550" y="317">8 GB PNY drive appears as /dev/sda and /dev/sda1</text>
+    <text x="550" y="317">Read-only FAT32 mount lists Ubuntu installer files</text>
     <text x="550" y="349">Monitor interface created; packet capture still untested</text>
     <text x="550" y="381">Board GPIO mapping and definitions remain to do</text>
     <text x="550" y="413">OpenWrt support has not been tested</text>
