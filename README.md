@@ -23,13 +23,15 @@ inventory and bootloader notes are under [analysis](analysis/).
 | LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
 | Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
 
-## Progress heat map
+## Progress dashboard
 
-Each row tracks one area through hardware discovery, source/profile changes,
-kernel boot detection, basic function, and stability testing. A lit square
-means that stage has been reached; the brighter squares mark later stages.
+This dashboard groups the checks by device function. Each labeled row is one
+check: green passed, yellow partial or constrained, dark not tested, and red
+blocked. The overall percentage counts a partial check as half complete. It is
+a test coverage snapshot for RAM boots; it does not mean the firmware is stable
+or installed to flash. Historical detail stays in [PROGRESS.md](PROGRESS.md).
 
-![Nokia G-2425G-A OpenWrt progress heat map](progress-map.svg)
+![Nokia G-2425G-A OpenWrt test progress dashboard](progress-map.svg)
 
 The Nokia board network defaults now bridge the switch's physical lan1–lan4
 ports. Physical traffic has been confirmed only on lan4. The 2.4 GHz MAC is
