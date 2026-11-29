@@ -12,14 +12,14 @@ inventory and bootloader notes are under [analysis](analysis/).
 | Function | Result |
 | --- | --- |
 | RAM boot and console | Works at 115200 8N1; four MIPS CPUs and 256 MiB RAM detected |
-| NAND | 256 MiB Micron SPI NAND detected; read-only RI location verified for MAC data, full Nokia partition layout still needs validation |
+| NAND | 256 MiB Micron SPI NAND detected; read-only RI partition probes at `0x06e40000`, full Nokia partition layout still needs validation |
 | Wired LAN | DSA switch and LAN bridge work; lan4 has a 1 Gbps link; lan1–lan3 need physical tests |
 | LAN DHCP and SSH | Computer received 192.168.1.123/24 and logged in as root over wired SSH |
 | 2.4 GHz radio | MT7603 WPA2 AP works; phone received DHCP and replied to 3/3 router pings |
 | 5 GHz radio | MT7663 WPA2 AP connects and gives DHCP; live factory EEPROM load raised reported AP power from 3 to 20 dBm; phone reported five bars at the prior one-bar location |
 | 5 GHz monitor | `mon0` can be created and brought up alongside the AP; packet capture remains to test, and independent channel change returned `Resource busy` while the AP was active |
-| Factory MACs | Base MAC found in the read-only RI partition; wired and radio NVMEM references prepared for the next RAM image |
-| USB | Controller enabled for the next RAM image; host probe, VBUS, and device enumeration are untested |
+| Factory MACs | RI-backed wired MAC appeared in the new boot; radio MACs still need a runtime check |
+| USB | xHCI controller probes and registers two USB buses; VBUS power and device enumeration are untested |
 | LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
 | Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
 
@@ -33,8 +33,11 @@ verification. The phone showed five signal bars where it previously showed
 one. Post-calibration association, DHCP, and throughput still need a separate
 check.
 
-The next RAM image also reads the stock RI partition for stable LAN and WiFi
-MAC addresses. This does not change the live RAM session or write to NAND.
+The current RAM image reads the stock RI partition for stable LAN and WiFi
+MAC addresses. The first boot showed the RI partition and a nonrandom wired
+MAC. The injected 5 GHz calibration needs another image: the temporary mt76
+patch continued into its fallback path after reading the device-tree EEPROM.
+That source bug is fixed locally but has not been rebuilt or tested yet.
 
 ## Build the RAM image
 
@@ -138,7 +141,11 @@ iw phy phy1 info | grep -A8 '5180.0 MHz'
 The stock firmware and NAND are untouched. The driver log confirmed `loaded
 Nokia MT7663 factory EEPROM`, and the PHY channel-36 power limit rose from
 3 to 20 dBm. The phone showed five bars at the prior one-bar location. The
-RAM changes disappear after power-off.
+RAM changes disappear after power-off. The first boot with calibration embedded
+in the device tree did **not** confirm that the driver used it; the patch's
+fallback path overwrote the loaded data. The source fix now returns when
+`mt76_eeprom_init()` reports an EEPROM from device tree or NVMEM. Rebuild and
+RAM-test this change before treating the image as calibrated.
 
 For the next RAM boot, prepare a private image from the newly built kernel
 image without another driver unload. The helper adds calibration to the
@@ -173,10 +180,10 @@ iw dev
    test physical lan1–lan3 ports.
 2. Verify that `mon0` captures 5 GHz frames while the AP runs, then test
    channel selection with the AP stopped. Keep this as a diagnostic feature.
-3. RAM-test the enabled USB controller, then map the board's VBUS control
-   and verify device enumeration. Map LEDs and buttons before adding their
-   Nokia device-tree definitions.
-4. Verify the new RI-based MAC mapping and find the 2.4 GHz radio calibration
+3. Test a USB device in the physical port; map VBUS control if needed. Map
+   LEDs and buttons before adding their Nokia device-tree definitions.
+4. Rebuild and confirm the embedded 5 GHz EEPROM is used at boot; verify the
+   RI-based radio MAC mapping and find the 2.4 GHz radio calibration
    path. Build a verified Nokia NAND partition map and recovery procedure
    before considering a persistent flash image.
 5. Add a web UI or file transfer service and investigate GPON after the core

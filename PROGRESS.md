@@ -293,3 +293,26 @@ OpenWrt image has been written to flash.
   works, but its present MAC is random and its calibration source has not
   been validated. The new RI NVMEM mapping should fix the MAC independently
   of that calibration question; test this after the next RAM boot.
+
+- **2026-11-29 — USB and RI-MAC RAM image booted.** The user built the new
+  initramfs, prepared a private image with the 1,536-byte factory MT7663
+  EEPROM, transferred 7,455 XMODEM blocks, and booted it from RAM. The kernel
+  detected the read-only `ri` MTD partition at `0x06e40000`, and `eth0`
+  registered with `ac:37:28:6f:1a:b0` rather than a random MAC. xHCI probed
+  at `1fb90000`, registered USB buses 1 and 2, and reported two USB 2 ports
+  and one SuperSpeed port. The dummy regulator messages mean VBUS control is
+  still unmapped; no physical USB device has been enumerated yet. The DSA
+  switch and lan4 link came up. Radio MACs and network traffic after this
+  boot remain to be checked. NAND was not written.
+
+- **2026-11-29 — Embedded 5 GHz calibration fallback bug found.** During that
+  boot, the patched MT7615 driver attempted the private firmware file,
+  which is absent from a fresh initramfs, and logged EEPROM file unavailable
+  (`-12`). Source inspection showed `mt76_eeprom_init()` had already loaded
+  the embedded `mediatek,eeprom-data` property but the Nokia patch ignored
+  its positive return value and proceeded to the eFuse fallback. Added an
+  early return for a successful device-tree/NVMEM EEPROM load. A rebuild and
+  RAM reboot are required to confirm 20 dBm at startup without module reload.
+  The corrected patch passed a dry run against the clean mt76 source and was
+  committed in the OpenWrt checkout as `ac3b6b582`; its project export is
+  `patches/0003-nokia-mt7663-dt-eeprom-fallback.patch`.

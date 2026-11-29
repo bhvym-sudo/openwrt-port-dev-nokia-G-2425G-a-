@@ -1,0 +1,31 @@
+From ac3b6b5827f059e506f4820691f56055838f94be Mon Sep 17 00:00:00 2001
+From: bhvym-sudo <bhavyamverma27@gmail.com>
+Date: Sun, 29 Nov 2026 17:08:42 +0530
+Subject: [PATCH] mt76: honor embedded Nokia EEPROM before fallback
+
+---
+ .../mt76/patches/999-mt7615-nokia-eeprom-firmware.patch      | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/package/kernel/mt76/patches/999-mt7615-nokia-eeprom-firmware.patch b/package/kernel/mt76/patches/999-mt7615-nokia-eeprom-firmware.patch
+index a5518b0a0..055b96a17 100644
+--- a/package/kernel/mt76/patches/999-mt7615-nokia-eeprom-firmware.patch
++++ b/package/kernel/mt76/patches/999-mt7615-nokia-eeprom-firmware.patch
+@@ -47,10 +47,13 @@
+  static int mt7615_eeprom_load(struct mt7615_dev *dev, u32 addr)
+  {
+  	int ret;
+-@@ -80,6 +113,12 @@
++@@ -80,6 +113,15 @@
+  	ret = mt76_eeprom_init(&dev->mt76, MT7615_EEPROM_FULL_SIZE);
+  	if (ret < 0)
+  		return ret;
+++	/* An EEPROM supplied by DT or NVMEM is already loaded. */
+++	if (ret > 0)
+++		return 0;
+ +
+ +	ret = mt7663_nokia_eeprom_load(dev);
+ +	if (ret < 0)
+-- 
+2.56.1
+
