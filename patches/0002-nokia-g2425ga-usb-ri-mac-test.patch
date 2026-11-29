@@ -1,0 +1,71 @@
+diff --git a/target/linux/econet/dts/en7528_nokia_g2425ga.dts b/target/linux/econet/dts/en7528_nokia_g2425ga.dts
+index 62fd9b783..323351030 100644
+--- a/target/linux/econet/dts/en7528_nokia_g2425ga.dts
++++ b/target/linux/econet/dts/en7528_nokia_g2425ga.dts
+@@ -24,6 +24,10 @@
+ 	};
+ };
+ 
++&usb {
++	status = "okay";
++};
++
+ &pcie0 {
+ 	status = "okay";
+ };
+@@ -32,8 +36,30 @@
+ 	status = "okay";
+ };
+ 
++&slot0 {
++	wifi@0,0 {
++		compatible = "mediatek,mt76";
++		reg = <0x0000 0 0 0 0>;
++		nvmem-cells = <&macaddr_ri 9>;
++		nvmem-cell-names = "mac-address";
++		ieee80211-freq-limit = <2400000 2500000>;
++	};
++};
++
++&slot1 {
++	wifi@0,0 {
++		compatible = "mediatek,mt76";
++		reg = <0x0000 0 0 0 0>;
++		nvmem-cells = <&macaddr_ri 13>;
++		nvmem-cell-names = "mac-address";
++		ieee80211-freq-limit = <5000000 6000000>;
++	};
++};
++
+ &gmac0 {
+ 	status = "okay";
++	nvmem-cells = <&macaddr_ri 0>;
++	nvmem-cell-names = "mac-address";
+ };
+ 
+ &switch {
+@@ -74,5 +100,24 @@
+ 			reg = <0x0 0x10000000>;
+ 			read-only;
+ 		};
++
++		/* Stock RI backup matched raw NAND at this offset. */
++		partition@6e40000 {
++			label = "ri";
++			reg = <0x06e40000 0x00040000>;
++			read-only;
++
++			nvmem-layout {
++				compatible = "fixed-layout";
++				#address-cells = <1>;
++				#size-cells = <1>;
++
++				macaddr_ri: macaddr@3e {
++					compatible = "mac-base";
++					reg = <0x3e 0x6>;
++					#nvmem-cell-cells = <1>;
++				};
++			};
++		};
+ 	};
+ };

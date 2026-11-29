@@ -14,6 +14,7 @@ HEADER = struct.Struct(">10I")
 BEGIN_NODE, END_NODE, PROP, NOP, END = 1, 2, 3, 4, 9
 MAGIC = 0xD00DFEED
 TARGET = "/pcie@1fb83000/pcie@1,0"
+WIFI_TARGET = TARGET + "/wifi@0,0"
 
 
 def align4(value):
@@ -32,7 +33,7 @@ def property_blob(name_offset, data):
     return word(PROP) + word(len(data)) + word(name_offset) + padded(data)
 
 
-def find_slot_end(blob, struct_off, struct_size):
+def find_node_end(blob, struct_off, struct_size, target):
     section = blob[struct_off : struct_off + struct_size]
     offset = 0
     stack = []
@@ -48,9 +49,9 @@ def find_slot_end(blob, struct_off, struct_size):
             offset = align4(end + 1)
         elif token == END_NODE:
             path = "/" + "/".join(part for part in stack if part)
-            if path == TARGET:
+            if path == target:
                 if found is not None:
-                    raise ValueError("duplicate PCIe slot in DTB")
+                    raise ValueError(f"duplicate {target} node in DTB")
                 found = token_at
             stack.pop()
         elif token == PROP:
@@ -62,8 +63,6 @@ def find_slot_end(blob, struct_off, struct_size):
             break
         else:
             raise ValueError(f"invalid DTB token {token} at {token_at:#x}")
-    if found is None:
-        raise ValueError(f"PCIe slot {TARGET} not found in DTB")
     return found
 
 
@@ -84,19 +83,28 @@ def build_image(image, eeprom):
     if strings_off + strings_size > len(dtb) or struct_off + struct_size > len(dtb):
         raise ValueError("invalid DTB section sizes")
 
-    insert_at = struct_off + find_slot_end(dtb, struct_off, struct_size)
-    strings = b"compatible\0reg\0mediatek,eeprom-data\0"
-    compatible_at = strings_size
-    reg_at = compatible_at + len(b"compatible\0")
-    eeprom_at = reg_at + len(b"reg\0")
-    node = (
-        word(BEGIN_NODE)
-        + padded(b"wifi@0,0\0")
-        + property_blob(compatible_at, b"mediatek,mt76\0")
-        + property_blob(reg_at, struct.pack(">5I", 0, 0, 0, 0, 0))
-        + property_blob(eeprom_at, eeprom)
-        + word(END_NODE)
-    )
+    slot_end = find_node_end(dtb, struct_off, struct_size, TARGET)
+    if slot_end is None:
+        raise ValueError(f"PCIe slot {TARGET} not found in DTB")
+    wifi_end = find_node_end(dtb, struct_off, struct_size, WIFI_TARGET)
+    if wifi_end is None:
+        insert_at = struct_off + slot_end
+        strings = b"compatible\0reg\0mediatek,eeprom-data\0"
+        compatible_at = strings_size
+        reg_at = compatible_at + len(b"compatible\0")
+        eeprom_at = reg_at + len(b"reg\0")
+        node = (
+            word(BEGIN_NODE)
+            + padded(b"wifi@0,0\0")
+            + property_blob(compatible_at, b"mediatek,mt76\0")
+            + property_blob(reg_at, struct.pack(">5I", 0, 0, 0, 0, 0))
+            + property_blob(eeprom_at, eeprom)
+            + word(END_NODE)
+        )
+    else:
+        insert_at = struct_off + wifi_end
+        strings = b"mediatek,eeprom-data\0"
+        node = property_blob(strings_size, eeprom)
     new_dtb = bytearray(dtb[:insert_at] + node + dtb[insert_at:])
     strings_at = strings_off + len(node)
     new_dtb[strings_at + strings_size : strings_at + strings_size] = strings

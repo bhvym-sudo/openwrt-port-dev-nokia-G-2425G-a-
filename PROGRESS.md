@@ -249,3 +249,47 @@ OpenWrt image has been written to flash.
   cannot be independently tuned in this configuration. Packet reception has
   not yet been verified. Next goal: capture frames on the AP's channel, then
   test channel selection with the AP stopped. No NAND write was involved.
+
+- **2026-11-29 — Next device-tree pass: USB host.** The EN7528 SoC tree has
+  an xHCI controller and USB PHY, and the current kernel build already has
+  `CONFIG_USB_XHCI_MTK=y` and `CONFIG_PHY_EN7528_USB=y`. The Nokia board tree
+  had left the controller disabled, so it is now enabled for the next RAM
+  image. The stock inventory shows the USB host MMIO region but does not
+  identify this board's VBUS enable GPIO. This is a controller probe test;
+  USB power and device enumeration remain unverified. No LED/button GPIOs
+  were guessed, and the read-only NAND layout remains unchanged.
+
+- **2026-11-29 — Stable MAC source mapped for the next RAM image.** The stock
+  RI backup contains the base Ethernet MAC at offset `0x3e`. The first
+  128 KiB of that backup and the running OpenWrt NAND view at absolute offset
+  `0x06e40000` had identical SHA-256 hashes, confirming RI's raw location on
+  this unit. Stock interface records show wired LAN uses base +0, 2.4 GHz
+  uses base +9, and 5 GHz uses base +13. Added a read-only RI MTD partition
+  with a `mac-base` NVMEM cell, plus NVMEM MAC references for GMAC and both
+  PCIe WiFi nodes. Added band limits matching the stock radio roles. These
+  changes need a new RAM boot to verify; they do not write NAND. The rest of
+  the stock partition layout and radio calibration integration remain open.
+
+- **2026-11-29 — Private image helper updated for the next tree.** The USB
+  and RI-MAC device-tree pass adds an existing `wifi@0,0` node for the 5 GHz
+  PCIe slot. Updated `analysis/make-calibrated-ram-image.py` to place
+  `mediatek,eeprom-data` into that node instead of adding a second node with
+  the same name. In-memory patch checks passed for both the old image and the
+  new compiled device tree. This allows the next private RAM image to start
+  with 5 GHz calibration already present and avoids repeating the live
+  module unload that emitted kernel warnings.
+
+- **2026-11-29 — USB and MAC source checkpoint.** The next RAM-test device
+  tree was committed in the separate OpenWrt checkout as `462e2000f`; its
+  portable diff is `patches/0002-nokia-g2425ga-usb-ri-mac-test.patch` in the
+  project repository. The device tree passed preprocessing and `dtc` with
+  only the existing EN7528 switch warning. The full image build and router
+  test are still pending and remain user-run steps.
+
+- **2026-11-29 — 2.4 GHz calibration format checked.** Stock config UBI has a
+  512-byte `RT30xxEEPROM.bin` beginning with chip ID `0x7592`, which the
+  MT7603 driver accepts. The current mt76 driver requests 1,024 bytes, so
+  this stock file cannot be passed directly as its EEPROM. The 2.4 GHz AP
+  works, but its present MAC is random and its calibration source has not
+  been validated. The new RI NVMEM mapping should fix the MAC independently
+  of that calibration question; test this after the next RAM boot.
