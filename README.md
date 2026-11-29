@@ -23,15 +23,21 @@ inventory and bootloader notes are under [analysis](analysis/).
 | LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
 | Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
 
+## Progress heat map
+
+Each row tracks one area through hardware discovery, source/profile changes,
+kernel boot detection, basic function, and stability testing. A lit square
+means that stage has been reached; the brighter squares mark later stages.
+
+![Nokia G-2425G-A OpenWrt progress heat map](progress-map.svg)
+
 The Nokia board network defaults now bridge the switch's physical lan1–lan4
 ports. Physical traffic has been confirmed only on lan4. The 2.4 GHz MAC is
-currently random. The 5 GHz radio originally reported 3 dBm; a stock MT7663
-EEPROM from the config UBI image raised its PHY limit to 20 dBm in a live SSH
-test. The restarted AP also reports 20 dBm and is bridged to LAN. The EEPROM
-supplies MAC `00:0c:43:26:60:00`; its uniqueness and board mapping need
-verification. The phone showed five signal bars where it previously showed
-one. Post-calibration association, DHCP, and throughput still need a separate
-check.
+verified from the RI partition. The 5 GHz radio originally reported 3 dBm;
+the stock MT7663 EEPROM now loads at boot and channel 36 reports 20 dBm. The
+user previously reported five phone signal bars after calibration. Association,
+DHCP, throughput, and sustained stability still need retesting on the current
+image.
 
 The current private RAM image reads the stock RI partition for stable LAN and
 WiFi MAC addresses. All three MACs were verified over SSH after boot. The

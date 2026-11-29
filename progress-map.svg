@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="454" viewBox="0 0 1040 454" role="img" aria-labelledby="title desc">
+  <title id="title">Nokia G-2425G-A OpenWrt progress heat map</title>
+  <desc id="desc">Rows show project areas. Green squares mark verified stages from hardware identified through stability testing. No area has completed stability testing yet.</desc>
+  <rect width="1040" height="454" rx="12" fill="#0d1117"/>
+  <text x="28" y="38" fill="#e6edf3" font-family="Arial, sans-serif" font-size="20" font-weight="700">Nokia G-2425G-A · OpenWrt progress</text>
+  <text x="28" y="61" fill="#8b949e" font-family="Arial, sans-serif" font-size="12">Verified development stages · RAM testing · updated 29 Nov 2026</text>
+
+  <g fill="#8b949e" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">
+    <text x="325" y="95">Found</text>
+    <text x="367" y="95">Source</text>
+    <text x="409" y="95">Boot</text>
+    <text x="451" y="95">Works</text>
+    <text x="493" y="95">Stable</text>
+  </g>
+  <text x="28" y="95" fill="#8b949e" font-family="Arial, sans-serif" font-size="11">AREA</text>
+  <text x="550" y="95" fill="#8b949e" font-family="Arial, sans-serif" font-size="11">LATEST VERIFIED RESULT</text>
+
+  <g font-family="Arial, sans-serif" font-size="13" fill="#c9d1d9">
+    <text x="28" y="125">UART &amp; bootram</text>
+    <text x="28" y="157">RAM kernel</text>
+    <text x="28" y="189">Wired LAN</text>
+    <text x="28" y="221">2.4 GHz WiFi</text>
+    <text x="28" y="253">5 GHz WiFi</text>
+    <text x="28" y="285">Factory MACs</text>
+    <text x="28" y="317">USB</text>
+    <text x="28" y="349">Monitor mode</text>
+    <text x="28" y="381">LEDs &amp; buttons</text>
+    <text x="28" y="413">GPON</text>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="11" fill="#8b949e">
+    <text x="550" y="125">Bootram access, XMODEM upload and console work</text>
+    <text x="550" y="157">EN7528, four CPUs and 256 MiB RAM boot from RAM</text>
+    <text x="550" y="189">LAN4 at 1 Gb/s; DHCP, SSH and bridged WiFi work</text>
+    <text x="550" y="221">Phone association, DHCP and router ping verified</text>
+    <text x="550" y="253">Factory calibration loads at boot; channel 36 reports 20 dBm</text>
+    <text x="550" y="285">RI supplies working Ethernet and both radio MACs</text>
+    <text x="550" y="317">USB flash drive enumerates; storage driver is next</text>
+    <text x="550" y="349">Monitor interface created; packet capture still untested</text>
+    <text x="550" y="381">Board GPIO mapping and definitions remain to do</text>
+    <text x="550" y="413">OpenWrt support has not been tested</text>
+  </g>
+
+  <g stroke="#0d1117" stroke-width="1">
+    <!-- A lit square means that stage is verified for the row. -->
+    <g fill="#0e4429"><rect x="317" y="108" width="16" height="16" rx="3"/><rect x="317" y="140" width="16" height="16" rx="3"/><rect x="317" y="172" width="16" height="16" rx="3"/><rect x="317" y="204" width="16" height="16" rx="3"/><rect x="317" y="236" width="16" height="16" rx="3"/><rect x="317" y="268" width="16" height="16" rx="3"/><rect x="317" y="300" width="16" height="16" rx="3"/><rect x="317" y="332" width="16" height="16" rx="3"/><rect x="317" y="364" width="16" height="16" rx="3"/><rect x="317" y="396" width="16" height="16" rx="3"/></g>
+    <g fill="#006d32"><rect x="359" y="108" width="16" height="16" rx="3"/><rect x="359" y="140" width="16" height="16" rx="3"/><rect x="359" y="172" width="16" height="16" rx="3"/><rect x="359" y="204" width="16" height="16" rx="3"/><rect x="359" y="236" width="16" height="16" rx="3"/><rect x="359" y="268" width="16" height="16" rx="3"/><rect x="359" y="300" width="16" height="16" rx="3"/><rect x="359" y="332" width="16" height="16" rx="3"/></g>
+    <g fill="#26a641"><rect x="401" y="108" width="16" height="16" rx="3"/><rect x="401" y="140" width="16" height="16" rx="3"/><rect x="401" y="172" width="16" height="16" rx="3"/><rect x="401" y="204" width="16" height="16" rx="3"/><rect x="401" y="236" width="16" height="16" rx="3"/><rect x="401" y="268" width="16" height="16" rx="3"/><rect x="401" y="300" width="16" height="16" rx="3"/><rect x="401" y="332" width="16" height="16" rx="3"/></g>
+    <g fill="#39d353"><rect x="443" y="108" width="16" height="16" rx="3"/><rect x="443" y="140" width="16" height="16" rx="3"/><rect x="443" y="172" width="16" height="16" rx="3"/><rect x="443" y="204" width="16" height="16" rx="3"/><rect x="443" y="236" width="16" height="16" rx="3"/><rect x="443" y="268" width="16" height="16" rx="3"/><rect x="443" y="300" width="16" height="16" rx="3"/><rect x="443" y="332" width="16" height="16" rx="3"/></g>
+    <g fill="#161b22">
+      <rect x="485" y="108" width="16" height="16" rx="3"/><rect x="485" y="140" width="16" height="16" rx="3"/><rect x="485" y="172" width="16" height="16" rx="3"/><rect x="485" y="204" width="16" height="16" rx="3"/><rect x="485" y="236" width="16" height="16" rx="3"/><rect x="485" y="268" width="16" height="16" rx="3"/><rect x="485" y="300" width="16" height="16" rx="3"/><rect x="485" y="332" width="16" height="16" rx="3"/><rect x="359" y="364" width="16" height="16" rx="3"/><rect x="401" y="364" width="16" height="16" rx="3"/><rect x="443" y="364" width="16" height="16" rx="3"/><rect x="485" y="364" width="16" height="16" rx="3"/><rect x="359" y="396" width="16" height="16" rx="3"/><rect x="401" y="396" width="16" height="16" rx="3"/><rect x="443" y="396" width="16" height="16" rx="3"/><rect x="485" y="396" width="16" height="16" rx="3"/>
+    </g>
+  </g>
+  <text x="28" y="442" fill="#8b949e" font-family="Arial, sans-serif" font-size="11">Squares light from left to right as each stage is verified. Stability testing is still ahead for every area.</text>
+</svg>
