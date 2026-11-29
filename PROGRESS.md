@@ -328,3 +328,15 @@ OpenWrt image has been written to flash.
   present; no attached USB device has been observed yet. This verifies the
   calibration and MAC source at startup but does not yet establish AP client
   traffic, USB VBUS, or long-term stability. NAND was not written.
+
+- **2026-11-29 — Physical USB port enumerates a flash drive.** Inserting the
+  user's USB drive produced `usb 1-2: new high-speed USB device number 2 using
+  xhci-mtk`. A read-only SSH check found USB ID `154b:6000` with product name
+  `USB Flash Drive` under `/sys/bus/usb/devices/1-2`. This confirms the
+  existing port's VBUS and data path at USB 2 speed. No `/dev/sd*` appeared,
+  and the current image lacks `kmod-usb-storage` and SCSI disk support. The
+  next Nokia profile now includes USB storage, FAT/ext4 modules, `block-mount`,
+  and the radio packages and `iw` for repeatable builds. Source commit
+  `501a7164d` is exported as `patches/0004-nokia-usb-storage-profile.patch`.
+  Block-device creation and mounting await the next RAM boot; NAND was not
+  written.

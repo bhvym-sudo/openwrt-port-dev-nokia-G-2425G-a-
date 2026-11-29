@@ -19,7 +19,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | 5 GHz radio | MT7663 WPA2 AP connects and gives DHCP; live factory EEPROM load raised reported AP power from 3 to 20 dBm; phone reported five bars at the prior one-bar location |
 | 5 GHz monitor | `mon0` can be created and brought up alongside the AP; packet capture remains to test, and independent channel change returned `Resource busy` while the AP was active |
 | Factory MACs | RI-backed wired and both radio MACs verified: LAN `ac:37:28:6f:1a:b0`, 2.4 GHz `...:b9`, 5 GHz `...:bd` |
-| USB | xHCI controller probes and registers two USB buses; VBUS power and device enumeration are untested |
+| USB | Existing port enumerated a `154b:6000` USB Flash Drive; storage block driver is absent from the current RAM image |
 | LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
 | Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
 
@@ -42,13 +42,15 @@ need retesting with this new image.
 ## Build the RAM image
 
 The OpenWrt checkout and selected Nokia profile are in [openwrt](openwrt/).
-The build includes the MT7603 and MT7615e drivers, MT7663 AP firmware, and
-iw. The Nokia source changes are also exported as a standalone patch in
+The Nokia profile selects the MT7603 and MT7615e drivers, MT7663 AP firmware,
+USB storage and FAT/ext4 support, `block-mount`, and `iw` for the next image.
+The Nokia source changes are also exported as standalone patches in
 [patches](patches/) because `openwrt/` is a separate Git checkout excluded
 from this repository. Run the build yourself from a computer terminal:
 
 ~~~sh
 cd ~/Desktop/nokia-G-2425G-a/openwrt
+make defconfig
 set -o pipefail
 make -j2 2>&1 | tee ../analysis/build-network-dsa.log
 ~~~
@@ -180,8 +182,9 @@ iw dev
    test physical lan1–lan3 ports.
 2. Verify that `mon0` captures 5 GHz frames while the AP runs, then test
    channel selection with the AP stopped. Keep this as a diagnostic feature.
-3. Test a USB device in the physical port; map VBUS control if needed. Map
-   LEDs and buttons before adding their Nokia device-tree definitions.
+3. Test `/dev/sd*` and filesystem mounting with USB storage packages in the
+   next RAM image. Map LEDs and buttons before adding their Nokia device-tree
+   definitions.
 4. Find the 2.4 GHz radio calibration path. Build a verified Nokia NAND
    partition map and recovery procedure
    before considering a persistent flash image.

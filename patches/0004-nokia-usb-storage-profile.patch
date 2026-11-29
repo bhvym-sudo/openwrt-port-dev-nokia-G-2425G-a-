@@ -1,0 +1,25 @@
+From 501a7164d44b4bdc0082cc0edab8056a1efbdc94 Mon Sep 17 00:00:00 2001
+From: bhvym-sudo <bhavyamverma27@gmail.com>
+Date: Sun, 29 Nov 2026 17:30:17 +0530
+Subject: [PATCH] econet: add Nokia WiFi and USB storage profile packages
+
+---
+ target/linux/econet/image/en7528.mk | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/target/linux/econet/image/en7528.mk b/target/linux/econet/image/en7528.mk
+index 4ba15aafc..7d6b4db9a 100644
+--- a/target/linux/econet/image/en7528.mk
++++ b/target/linux/econet/image/en7528.mk
+@@ -11,6 +11,8 @@ define Device/nokia_g2425ga
+   DEVICE_VENDOR := Nokia
+   DEVICE_MODEL := G-2425G-A
+   DEVICE_DTS := en7528_nokia_g2425ga
++  DEVICE_PACKAGES := kmod-mt7603 kmod-mt7615e kmod-mt7663-firmware-ap \
++    kmod-usb-storage kmod-fs-vfat kmod-fs-ext4 block-mount iw
+ endef
+ TARGET_DEVICES += nokia_g2425ga
+ 
+-- 
+2.56.1
+
