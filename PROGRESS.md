@@ -361,3 +361,24 @@ OpenWrt image has been written to flash.
   read-only file access on the populated USB port. Write performance, safe
   removal, sustained transfers, and the unpopulated second port remain
   untested. NAND was not written.
+
+- **2026-11-30 — Three physical buttons correlated to GPIO inputs.** A
+  temporary sysfs scan configured GPIO offsets 0–39 as inputs and observed
+  active-low transitions on offsets 30, 32, and 34. The user's physical
+  layout and press order identify bottom-left WLAN as GPIO30, top-left WPS as
+  GPIO34, and top-right button labeled LED as GPIO32. The bottom-right Reset
+  button was deliberately not pressed. This is a live input observation, not
+  yet a device-tree key binding; the correlation has not been repeated with a
+  per-button scan. The temporary GPIO exports were released when scanning
+  stopped. No GPIO was driven as an output and NAND was not written.
+
+- **2026-11-30 — Board LED, GPON, and management UI audit.** Read-only SSH
+  shows only `mt76-phy0` and `mt76-phy1` under `/sys/class/leds`, with no
+  board LED output or input device registered. The top-right button labeled
+  LED maps to GPIO32 as an input; this does not identify the LED output pins.
+  The stock inventory contains `gpon0`/`gpon0.ani` and proprietary modules
+  including `xpon`, `qdma_wan`, and `mtk_xpon_multicast`; the current OpenWrt
+  image has no GPON interface or support. The RAM image also has no uhttpd,
+  LuCI, or FTP server. LuCI and vsftpd packages are available in the source
+  feeds, but neither has been selected or tested. No source or firmware
+  changes were made during this audit.

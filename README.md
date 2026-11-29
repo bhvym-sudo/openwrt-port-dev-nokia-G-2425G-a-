@@ -20,8 +20,10 @@ inventory and bootloader notes are under [analysis](analysis/).
 | 5 GHz monitor | `mon0` can be created and brought up alongside the AP; packet capture remains to test, and independent channel change returned `Resource busy` while the AP was active |
 | Factory MACs | RI-backed wired and both radio MACs verified: LAN `ac:37:28:6f:1a:b0`, 2.4 GHz `...:b9`, 5 GHz `...:bd` |
 | USB | PNY 8 GB FAT32 drive enumerates as `/dev/sda1` and mounts read-only; file listing works |
-| LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
-| Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
+| Buttons | Three controls were correlated to active-low GPIO inputs: WLAN GPIO30, WPS GPIO34, and the button labeled LED GPIO32; Reset is not tested and none are bound in the device tree yet |
+| Board LEDs | Only the two radio-driver LEDs appear in sysfs; physical board LED outputs remain unmapped |
+| Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
+| GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
 
 ## Progress dashboard
 
@@ -190,14 +192,16 @@ iw dev
    test physical lan1–lan3 ports.
 2. Verify that `mon0` captures 5 GHz frames while the AP runs, then test
    channel selection with the AP stopped. Keep this as a diagnostic feature.
-3. Test `/dev/sd*` and filesystem mounting with USB storage packages in the
-   next RAM image. Map LEDs and buttons before adding their Nokia device-tree
-   definitions.
+3. Add `gpio-keys` bindings for WLAN GPIO30, WPS GPIO34, and LED GPIO32, then
+   verify key events. Map the board's LED output pins separately; the button
+   labeled LED is an input and does not identify an LED GPIO. Do not bind the
+   untested Reset control yet.
 4. Find the 2.4 GHz radio calibration path. Build a verified Nokia NAND
    partition map and recovery procedure
    before considering a persistent flash image.
-5. Add a web UI or file transfer service and investigate GPON after the core
-   network is stable.
+5. Add and test LuCI/uhttpd after setting a root password. Add FTP only if
+   needed; GPON requires separate driver and hardware investigation because
+   the stock implementation is proprietary.
 
 Stock backups are in the local stock-backup directory; keep them private and
 unchanged. The current OpenWrt device tree deliberately exposes NAND as a
