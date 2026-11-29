@@ -316,3 +316,15 @@ OpenWrt image has been written to flash.
   The corrected patch passed a dry run against the clean mt76 source and was
   committed in the OpenWrt checkout as `ac3b6b582`; its project export is
   `patches/0003-nokia-mt7663-dt-eeprom-fallback.patch`.
+
+- **2026-11-29 — Calibrated USB/RI RAM image verified at boot.** The user
+  rebuilt mt76 and the full image, created a private calibrated image of
+  7,632,145 bytes, transferred it by XMODEM, and booted from RAM. The Nokia
+  EEPROM file fallback message is absent. Read-only SSH checks show 5 GHz
+  channel 36 at 20 dBm immediately after boot, where the uncalibrated image
+  reported 3 dBm. RI-backed addresses are `ac:37:28:6f:1a:b0` for wired,
+  `ac:37:28:6f:1a:b9` for 2.4 GHz, and `ac:37:28:6f:1a:bd` for 5 GHz. The
+  `ri` partition remains read-only. USB buses 1 and 2 and their root hubs are
+  present; no attached USB device has been observed yet. This verifies the
+  calibration and MAC source at startup but does not yet establish AP client
+  traffic, USB VBUS, or long-term stability. NAND was not written.

@@ -18,7 +18,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | 2.4 GHz radio | MT7603 WPA2 AP works; phone received DHCP and replied to 3/3 router pings |
 | 5 GHz radio | MT7663 WPA2 AP connects and gives DHCP; live factory EEPROM load raised reported AP power from 3 to 20 dBm; phone reported five bars at the prior one-bar location |
 | 5 GHz monitor | `mon0` can be created and brought up alongside the AP; packet capture remains to test, and independent channel change returned `Resource busy` while the AP was active |
-| Factory MACs | RI-backed wired MAC appeared in the new boot; radio MACs still need a runtime check |
+| Factory MACs | RI-backed wired and both radio MACs verified: LAN `ac:37:28:6f:1a:b0`, 2.4 GHz `...:b9`, 5 GHz `...:bd` |
 | USB | xHCI controller probes and registers two USB buses; VBUS power and device enumeration are untested |
 | LEDs and buttons | Only radio driver LEDs appear in sysfs; board LEDs and buttons lack device-tree definitions |
 | Web UI, FTP, and GPON | No HTTP or FTP server is installed; GPON is not validated on OpenWrt |
@@ -33,11 +33,11 @@ verification. The phone showed five signal bars where it previously showed
 one. Post-calibration association, DHCP, and throughput still need a separate
 check.
 
-The current RAM image reads the stock RI partition for stable LAN and WiFi
-MAC addresses. The first boot showed the RI partition and a nonrandom wired
-MAC. The injected 5 GHz calibration needs another image: the temporary mt76
-patch continued into its fallback path after reading the device-tree EEPROM.
-That source bug is fixed locally but has not been rebuilt or tested yet.
+The current private RAM image reads the stock RI partition for stable LAN and
+WiFi MAC addresses. All three MACs were verified over SSH after boot. The
+embedded MT7663 calibration is effective at startup: 5 GHz channel 36 now
+reports 20 dBm without a module reload. Phone association and traffic still
+need retesting with this new image.
 
 ## Build the RAM image
 
@@ -141,11 +141,11 @@ iw phy phy1 info | grep -A8 '5180.0 MHz'
 The stock firmware and NAND are untouched. The driver log confirmed `loaded
 Nokia MT7663 factory EEPROM`, and the PHY channel-36 power limit rose from
 3 to 20 dBm. The phone showed five bars at the prior one-bar location. The
-RAM changes disappear after power-off. The first boot with calibration embedded
-in the device tree did **not** confirm that the driver used it; the patch's
-fallback path overwrote the loaded data. The source fix now returns when
-`mt76_eeprom_init()` reports an EEPROM from device tree or NVMEM. Rebuild and
-RAM-test this change before treating the image as calibrated.
+RAM changes disappear after power-off. An initial embedded-calibration boot
+exposed a driver fallback bug; the source fix now returns when
+`mt76_eeprom_init()` reports an EEPROM from device tree or NVMEM. The corrected
+RAM image reports 20 dBm on 5 GHz at startup with no missing Nokia EEPROM
+file request.
 
 For the next RAM boot, prepare a private image from the newly built kernel
 image without another driver unload. The helper adds calibration to the
@@ -182,9 +182,8 @@ iw dev
    channel selection with the AP stopped. Keep this as a diagnostic feature.
 3. Test a USB device in the physical port; map VBUS control if needed. Map
    LEDs and buttons before adding their Nokia device-tree definitions.
-4. Rebuild and confirm the embedded 5 GHz EEPROM is used at boot; verify the
-   RI-based radio MAC mapping and find the 2.4 GHz radio calibration
-   path. Build a verified Nokia NAND partition map and recovery procedure
+4. Find the 2.4 GHz radio calibration path. Build a verified Nokia NAND
+   partition map and recovery procedure
    before considering a persistent flash image.
 5. Add a web UI or file transfer service and investigate GPON after the core
    network is stable.
