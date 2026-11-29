@@ -347,6 +347,8 @@ OpenWrt image has been written to flash.
   an 8 GB PNY USB drive. The kernel loaded `usb-storage`, detected the device,
   created `/dev/sda` and `/dev/sda1`, and reported 15,702,016 sectors on the
   disk. Read-only SSH confirmed the block nodes and loaded SCSI disk modules.
+  `block info` identified `/dev/sda1` as a FAT32 (`vfat`) volume labeled
+  `UBUNTU`.
   USB host, VBUS, mass-storage transport, and partition discovery now work on
   the existing port. Filesystem type and mounting, safe removal, sustained
   transfers, and the unpopulated second port remain untested. No NAND was
