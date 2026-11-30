@@ -435,3 +435,13 @@ OpenWrt image has been written to flash.
   the DTS and UART labels accordingly. The running image remains the older
   mapping; corrected sources still need a build and RAM-boot. Reset remains
   untested, and NAND was not written.
+
+- **2026-11-30 — Started board LED mapping investigation.** Read-only checks on
+  the running RAM image show only `mt76-phy0` and `mt76-phy1` in `/sys/class/leds`;
+  debugfs currently shows just the three requested button GPIOs. Stock firmware
+  contains `led_drv.ko`, `tcledctrl.ko`, `libledapi.so`, and `libsal_led.so`,
+  including G2425GA-specific code. The extracted board LED config files are
+  empty, so the physical output GPIO table is not yet established. REA's MIPS
+  provider rejected this module's ABI metadata; local MIPS binutils were used
+  for inspection. No GPIO outputs were changed. Continue static table tracing
+  or use verified stock runtime controls before adding LED pins to the DTS.
