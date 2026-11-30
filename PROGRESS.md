@@ -393,3 +393,11 @@ OpenWrt image has been written to flash.
   not been built or boot-tested; the GPIO mapping was inferred from the
   user's button press order correlated with active-low transitions. The LED
   button will report a key event; physical LED outputs remain unmapped.
+
+- **2026-11-30 — Added UART button event messages.** Target-specific
+  `/etc/rc.button` handlers now write a message to `/dev/console` when WLAN
+  (GPIO30), WPS (GPIO34), or LED (GPIO32) is pressed. WLAN and WPS handlers
+  retain the standard OpenWrt radio-toggle and WPS behavior; the LED handler
+  currently reports the event only. The handlers are source changes and still
+  need to be built into a RAM image and tested over UART. Reset remains
+  untouched.
