@@ -401,3 +401,10 @@ OpenWrt image has been written to flash.
   currently reports the event only. The handlers are source changes and still
   need to be built into a RAM image and tested over UART. Reset remains
   untouched.
+
+- **2026-11-30 — Resolved a WPS handler package collision.** The first build
+  stopped at package installation because a target overlay and the
+  `wifi-scripts` package both installed `/etc/rc.button/wps`. Removed the
+  duplicate target copy and added a board-name-guarded UART message to the
+  existing WPS handler instead. The normal WPS handling remains in place.
+  Rebuild and UART testing are still pending.
