@@ -132,8 +132,8 @@
 <rect x="262" y="1126" width="16" height="13" rx="2" fill="#57a64e"/>
 <text x="1094" y="1137" fill="#89919b" font-size="10" text-anchor="end">done</text>
 <text x="34" y="1157" fill="#aeb6c0" font-size="11">Board LEDs mapped</text>
-<rect x="262" y="1146" width="16" height="13" rx="2" fill="#292e35"/>
-<text x="1094" y="1157" fill="#89919b" font-size="10" text-anchor="end">todo</text>
+<rect x="262" y="1146" width="16" height="13" rx="2" fill="#d9aa2b"/>
+<text x="1094" y="1157" fill="#89919b" font-size="10" text-anchor="end">2.4 GHz indicator verified; other outputs unknown</text>
 <text x="34" y="1177" fill="#aeb6c0" font-size="11">Buttons mapped</text>
 <rect x="262" y="1166" width="16" height="13" rx="2" fill="#d9aa2b"/>
 <text x="1094" y="1177" fill="#89919b" font-size="10" text-anchor="end">WLAN 32, WPS 30, LED 34; corrected DTS pending boot</text>

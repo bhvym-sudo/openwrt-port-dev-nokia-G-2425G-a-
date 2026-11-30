@@ -445,3 +445,12 @@ OpenWrt image has been written to flash.
   provider rejected this module's ABI metadata; local MIPS binutils were used
   for inspection. No GPIO outputs were changed. Continue static table tracing
   or use verified stock runtime controls before adding LED pins to the DTS.
+
+- **2026-11-30 — Verified physical 2.4 GHz LED control.** In the RAM-booted
+  OpenWrt shell, the user pulsed `/sys/class/leds/mt76-phy0/brightness` five
+  times; the front-panel WLAN 2.4 GHz indicator blinked five times. Repeating
+  the same test with `mt76-phy1` changed no visible front-panel indicator.
+  This maps the driver LED `mt76-phy0` to the physical 2.4 GHz LED only. The
+  5 GHz and remaining board LED outputs remain unknown. Stock firmware's
+  G2425GA LED table contains vendor-specific identifiers; see
+  [analysis/led-mapping.md](analysis/led-mapping.md) for raw evidence.
