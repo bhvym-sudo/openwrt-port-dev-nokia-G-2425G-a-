@@ -465,3 +465,14 @@ OpenWrt image has been written to flash.
   the earlier negative test: the 5 GHz front-panel LED still requires separate
   board output mapping. It does not establish that the driver LED is
   electrically unwired.
+
+- **2026-11-30 — Decoded the stock G2425GA LED pin map.** The stock
+  `led_drv.ko` board records use virtual pin numbers. The G2425GA branch of
+  stock `gpio_mgr.ko` maps those numbers to 11 distinct SoC GPIOs. Live,
+  temporary sysfs tests confirmed GPIO8 drives Power green (active HIGH) and
+  GPIO28 drives Power red (active HIGH). Group tests gave provisional names for
+  several other outputs, but one reported label shifted; each needs an
+  individual retest before binding it in the device tree. GPIO6 changed an
+  indicator during LOW, with its label still to confirm. A reusable
+  `analysis/test-led-gpio.sh` script prints HIGH/LOW phases and restores each
+  pin to input. See [analysis/led-mapping.md](analysis/led-mapping.md).
