@@ -451,6 +451,8 @@ OpenWrt image has been written to flash.
   times; the front-panel WLAN 2.4 GHz indicator blinked five times. Repeating
   the same test with `mt76-phy1` changed no visible front-panel indicator.
   This maps the driver LED `mt76-phy0` to the physical 2.4 GHz LED only. The
-  5 GHz and remaining board LED outputs remain unknown. Stock firmware's
+  5 GHz radio was disabled during the `phy1` pulse test, so that negative
+  result is inconclusive. The 5 GHz and remaining board LED outputs remain
+  unknown. Stock firmware's
   G2425GA LED table contains vendor-specific identifiers; see
   [analysis/led-mapping.md](analysis/led-mapping.md) for raw evidence.

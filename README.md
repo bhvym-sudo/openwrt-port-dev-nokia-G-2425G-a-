@@ -21,7 +21,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | Factory MACs | RI-backed wired and both radio MACs verified: LAN `ac:37:28:6f:1a:b0`, 2.4 GHz `...:b9`, 5 GHz `...:bd` |
 | USB | PNY 8 GB FAT32 drive enumerates as `/dev/sda1` and mounts read-only; file listing works |
 | Buttons | UART testing corrected the physical mapping: WLAN GPIO32, WPS GPIO30, LED GPIO34. DTS and handler labels now match; corrected image still needs build/test. Reset remains untested |
-| Board LEDs | `mt76-phy0` visibly controls the 2.4 GHz indicator; `mt76-phy1` made no visible change. Other physical LED outputs remain unmapped |
+| Board LEDs | `mt76-phy0` visibly controls the 2.4 GHz indicator; `mt76-phy1` made no visible change while radio1 was disabled. Other physical LED outputs remain unmapped |
 | Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
 | GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
 

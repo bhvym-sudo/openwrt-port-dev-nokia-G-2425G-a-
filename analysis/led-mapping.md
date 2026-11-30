@@ -7,7 +7,9 @@ On 2026-11-30, five one-second brightness pulses to
 front-panel WLAN 2.4 GHz indicator. The same pulses to `mt76-phy1` produced
 no visible indicator change. At the start of the test, both sysfs LEDs had
 trigger `none` and brightness `0`; several front-panel indicators were already
-lit. The test establishes only the `mt76-phy0` relationship.
+lit. The 5 GHz radio was disabled (`wireless.radio1.disabled='1'`), so the
+negative `mt76-phy1` result is inconclusive. The test establishes only the
+`mt76-phy0` relationship.
 
 ## Stock firmware static evidence
 
