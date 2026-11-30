@@ -409,3 +409,10 @@ OpenWrt image has been written to flash.
   existing WPS handler instead. The normal WPS handling remains in place;
   `wifi-scripts` release was bumped so the package is regenerated. Rebuild
   and UART testing are still pending.
+
+- **2026-11-30 — Button-handler build completed.** The user reran the full
+  OpenWrt build after the WPS collision fix. The Nokia initramfs kernel image
+  was regenerated at 8,017,647 bytes, and the manifest lists `wifi-scripts`
+  version `1.0-r6`. This confirms the corrected package set installed and the
+  build reached image generation. The image has not yet been tested on the
+  router; UART button messages and physical key events remain to verify.
