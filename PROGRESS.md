@@ -406,5 +406,6 @@ OpenWrt image has been written to flash.
   stopped at package installation because a target overlay and the
   `wifi-scripts` package both installed `/etc/rc.button/wps`. Removed the
   duplicate target copy and added a board-name-guarded UART message to the
-  existing WPS handler instead. The normal WPS handling remains in place.
-  Rebuild and UART testing are still pending.
+  existing WPS handler instead. The normal WPS handling remains in place;
+  `wifi-scripts` release was bumped so the package is regenerated. Rebuild
+  and UART testing are still pending.
