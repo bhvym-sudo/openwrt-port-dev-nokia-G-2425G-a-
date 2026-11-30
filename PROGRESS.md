@@ -456,3 +456,12 @@ OpenWrt image has been written to flash.
   unknown. Stock firmware's
   G2425GA LED table contains vendor-specific identifiers; see
   [analysis/led-mapping.md](analysis/led-mapping.md) for raw evidence.
+
+- **2026-11-30 — Repeated 5 GHz driver LED test with an active interface.**
+  The user created `mon5g` on `phy1`, brought it up, and pulsed
+  `/sys/class/leds/mt76-phy1/brightness` five times. The monitor interface
+  was active on channel 36, yet no front-panel indicator visibly changed.
+  The temporary monitor interface was removed after inspection. This narrows
+  the earlier negative test: the 5 GHz front-panel LED still requires separate
+  board output mapping. It does not establish that the driver LED is
+  electrically unwired.

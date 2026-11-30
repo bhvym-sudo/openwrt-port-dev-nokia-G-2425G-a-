@@ -7,9 +7,16 @@ On 2026-11-30, five one-second brightness pulses to
 front-panel WLAN 2.4 GHz indicator. The same pulses to `mt76-phy1` produced
 no visible indicator change. At the start of the test, both sysfs LEDs had
 trigger `none` and brightness `0`; several front-panel indicators were already
-lit. The 5 GHz radio was disabled (`wireless.radio1.disabled='1'`), so the
-negative `mt76-phy1` result is inconclusive. The test establishes only the
-`mt76-phy0` relationship.
+lit. The 5 GHz radio was disabled (`wireless.radio1.disabled='1'`) for this
+first `mt76-phy1` test.
+
+The user then created `mon5g` on `phy1`, brought it up, and repeated the five
+brightness pulses on `mt76-phy1`. The monitor interface was up on channel 36
+at 20 dBm, but no visible front-panel LED changed. The temporary monitor
+interface was removed afterwards. Thus `mt76-phy0` visibly controls the
+2.4 GHz indicator, while `mt76-phy1` has no observed front-panel effect even
+with an active interface. This does not identify the 5 GHz indicator's output
+pin or prove that the driver LED has no electrical connection.
 
 ## Stock firmware static evidence
 
