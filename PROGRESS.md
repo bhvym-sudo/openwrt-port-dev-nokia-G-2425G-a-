@@ -416,3 +416,14 @@ OpenWrt image has been written to flash.
   version `1.0-r6`. This confirms the corrected package set installed and the
   build reached image generation. The image has not yet been tested on the
   router; UART button messages and physical key events remain to verify.
+
+- **2026-11-30 — Corrected physical button-to-GPIO mapping from UART tests.**
+  The first UART tests showed the provisional labels were rotated. The tested
+  mapping is top-left WPS GPIO32, top-right LED GPIO30, and bottom-left WLAN
+  GPIO34; bottom-right Reset remains untested. Updated the Nokia DTS key GPIOs
+  and the corresponding UART message labels. WLAN remains `KEY_RFKILL`, WPS
+  remains `KEY_WPS_BUTTON`, and the LED-labeled key remains
+  `KEY_LIGHTS_TOGGLE`. The UART messages and button dispatch worked in the
+  previously booted image, but this corrected assignment is a source change
+  and requires another build and RAM-boot before it is verified. NAND was not
+  written.
