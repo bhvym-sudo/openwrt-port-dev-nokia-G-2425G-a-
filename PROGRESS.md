@@ -427,3 +427,11 @@ OpenWrt image has been written to flash.
   previously booted image, but this corrected assignment is a source change
   and requires another build and RAM-boot before it is verified. NAND was not
   written.
+
+- **2026-11-30 — Clarified physical button identities and corrected mapping.**
+  Cross-checking the user's explicit physical-button correction against the
+  old image's GPIO labels showed the mapping in the prior entry was inverted.
+  Correct physical mapping is WLAN GPIO32, WPS GPIO30, and LED GPIO34. Updated
+  the DTS and UART labels accordingly. The running image remains the older
+  mapping; corrected sources still need a build and RAM-boot. Reset remains
+  untested, and NAND was not written.

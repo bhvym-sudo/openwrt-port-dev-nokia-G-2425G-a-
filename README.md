@@ -20,7 +20,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | 5 GHz monitor | `mon0` can be created and brought up alongside the AP; packet capture remains to test, and independent channel change returned `Resource busy` while the AP was active |
 | Factory MACs | RI-backed wired and both radio MACs verified: LAN `ac:37:28:6f:1a:b0`, 2.4 GHz `...:b9`, 5 GHz `...:bd` |
 | USB | PNY 8 GB FAT32 drive enumerates as `/dev/sda1` and mounts read-only; file listing works |
-| Buttons | UART testing corrected the physical mapping: WPS GPIO32, LED GPIO30, WLAN GPIO34. DTS and handler labels now match; corrected image still needs build/test. Reset remains untested |
+| Buttons | UART testing corrected the physical mapping: WLAN GPIO32, WPS GPIO30, LED GPIO34. DTS and handler labels now match; corrected image still needs build/test. Reset remains untested |
 | Board LEDs | Only the two radio-driver LEDs appear in sysfs; physical board LED outputs remain unmapped |
 | Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
 | GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
@@ -192,8 +192,8 @@ iw dev
    test physical lan1–lan3 ports.
 2. Verify that `mon0` captures 5 GHz frames while the AP runs, then test
    channel selection with the AP stopped. Keep this as a diagnostic feature.
-3. Rebuild and RAM-boot the corrected polled button bindings: WPS GPIO32, LED
-   GPIO30, WLAN GPIO34. Confirm UART messages and actions. Map the
+3. Rebuild and RAM-boot the corrected polled button bindings: WLAN GPIO32,
+   WPS GPIO30, LED GPIO34. Confirm UART messages and actions. Map the
    board's LED output pins separately; the button
    labeled LED is an input and does not identify an LED GPIO. Do not bind the
    untested Reset control yet.
