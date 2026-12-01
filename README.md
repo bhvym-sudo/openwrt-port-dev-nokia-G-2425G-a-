@@ -1,8 +1,9 @@
 # Nokia G-2425G-A OpenWrt port
 
 OpenWrt boots from RAM on this Nokia ONT. The stock firmware and flash remain
-intact. This is a development image: the device tree has a read-only
-all-flash MTD view, so it is not ready for installation to NAND.
+intact. A separate persistent flash candidate is under development; it has
+not been built for this board or flashed yet. The tested RAM image retains a
+read-only all-flash MTD view.
 
 For the chronological work log, see [PROGRESS.md](PROGRESS.md). Hardware
 inventory and bootloader notes are under [analysis](analysis/).
@@ -24,6 +25,14 @@ inventory and bootloader notes are under [analysis](analysis/).
 | Board LEDs | `mt76-phy0` visibly controls 2.4 GHz. Stock driver decoding and live tests confirmed Power green GPIO8 and Power red GPIO28; other candidates need individual label/polarity checks before adding `gpio-leds` nodes |
 | Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
 | GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
+| Persistent flash | Image0 layout and stock bootram format mapped; flash image source added but build, BMT checks, calibration, boot and recovery remain unverified |
+
+## Persistent flash work
+
+The [flash layout and validation notes](analysis/flash-layout.md) explain the
+separate Nokia flash profile and what must pass before any NAND write. It
+preserves stock image1 as a recovery slot. The existing RAM profile and its
+upload commands below remain the tested way to boot OpenWrt today.
 
 ## Progress dashboard
 

@@ -5,6 +5,22 @@ This is the chronological record for the Nokia G-2425G-A OpenWrt port. The
 and testing the RAM image. All OpenWrt boots recorded here used RAM; no
 OpenWrt image has been written to flash.
 
+## 2026-12-02 — Persistent flash candidate source
+
+Read-only hashes from the current RAM boot matched the backed-up stock
+bootloader, romfile, image0, image1, OFLT and config region starts. Both stock
+34 MiB firmware backups are byte-identical. Static inspection of the
+second-stage `switchImage` handler showed that it toggles the selected slot
+and writes the two flag partitions; no flag command was run. The stock HDR2
+image has a 280-byte header and an appended compressed bootram, while the
+generic OpenWrt image has a 256-byte header. A new local-only packer converts
+the header, reserves the final image0 eraseblock for bootram, and updates the
+image lengths and JAMCRC. A separate flash DTS/profile was added so the
+existing RAM recovery image remains read-only. A dry run checked the packer
+against an existing UBI TRX; it was a format test with a different board's
+kernel, not a Nokia boot test. See [flash-layout.md](analysis/flash-layout.md)
+for the map and remaining checks. No NAND or boot flags were changed.
+
 ## Initial work
 
 1. **Stock access.** We obtained a root shell over the stock firmware's SSH

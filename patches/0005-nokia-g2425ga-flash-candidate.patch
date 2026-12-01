@@ -1,0 +1,265 @@
+From 4169a97b9becf5ad5f82b66160487c4cb0a05f01 Mon Sep 17 00:00:00 2001
+From: bhvym-sudo <bhavyamverma27@gmail.com>
+Date: Wed, 2 Dec 2026 04:12:32 +0530
+Subject: [PATCH] Add Nokia G-2425G-A flash candidate image profile
+
+---
+ .../econet/dts/en7528_nokia_g2425ga_flash.dts |  79 ++++++++++++++
+ target/linux/econet/image/Makefile            |   9 ++
+ target/linux/econet/image/en7528.mk           |  16 +++
+ .../linux/econet/image/nokia-g2425ga-trx.py   | 103 ++++++++++++++++++
+ 4 files changed, 207 insertions(+)
+ create mode 100644 target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
+ create mode 100644 target/linux/econet/image/nokia-g2425ga-trx.py
+
+diff --git a/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts b/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
+new file mode 100644
+index 000000000..c6c5a7215
+--- /dev/null
++++ b/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
+@@ -0,0 +1,79 @@
++// SPDX-License-Identifier: GPL-2.0
++
++/* Flash candidate: the RAM recovery DTS retains its read-only all_flash map. */
++#include "en7528_nokia_g2425ga.dts"
++
++&nand {
++	econet,bmt;
++
++	partitions {
++		/delete-node/ partition@0;
++
++		partition@0 {
++			label = "bootloader";
++			reg = <0x00000000 0x00040000>;
++			read-only;
++		};
++
++		partition@40000 {
++			label = "romfile";
++			reg = <0x00040000 0x00040000>;
++			read-only;
++		};
++
++		partition@80000 {
++			label = "tclinux";
++			reg = <0x00080000 0x02200000>;
++		};
++
++		/* The kernel and UBI volumes are children of the image0 slot. */
++		partition1@80000 {
++			label = "tclinux_kernel";
++			reg = <0x00080000 0x00400000>;
++			econet,enable-remap;
++		};
++
++		partition1@480000 {
++			label = "ubi";
++			reg = <0x00480000 0x01de0000>;
++		};
++
++		partition1@2260000 {
++			label = "nokia_bootram";
++			reg = <0x02260000 0x00020000>;
++			read-only;
++			econet,enable-remap;
++		};
++
++		/* Stock image1 stays untouched as the bootloader recovery slot. */
++		partition@2280000 {
++			label = "stock_fallback";
++			reg = <0x02280000 0x02200000>;
++			read-only;
++		};
++
++		partition@4480000 {
++			label = "image_oflt";
++			reg = <0x04480000 0x00f00000>;
++			read-only;
++		};
++
++		partition@5380000 {
++			label = "config";
++			reg = <0x05380000 0x00800000>;
++			read-only;
++		};
++
++		partition@5b80000 {
++			label = "stock_log";
++			reg = <0x05b80000 0x00c00000>;
++			read-only;
++		};
++
++		partition@6780000 {
++			label = "extfs";
++			reg = <0x06780000 0x00600000>;
++			read-only;
++		};
++	};
++};
+diff --git a/target/linux/econet/image/Makefile b/target/linux/econet/image/Makefile
+index b9762372e..9761c3f7f 100644
+--- a/target/linux/econet/image/Makefile
++++ b/target/linux/econet/image/Makefile
+@@ -2,6 +2,7 @@ include $(TOPDIR)/rules.mk
+ include $(INCLUDE_DIR)/image.mk
+ 
+ DEVICE_VARS += TRX_MODEL TRX_LOADADDR
++NOKIA_STOCK_IMAGE ?= $(TOPDIR)/../stock-backup/mtd3-linux.bin
+ 
+ define Target/Description
+ 	Build firmware images for EcoNet MIPS based boards.
+@@ -25,6 +26,14 @@ define Build/kernel-trx
+ 	mv $@.new $@
+ endef
+ 
++# The Nokia first stage loads a second-stage bootram from the end of its HDR2
++# payload. Use the owner's stock backup; this output is device-local.
++define Build/nokia-g2425ga-trx
++	python3 ./nokia-g2425ga-trx.py --base $@ --stock "$(NOKIA_STOCK_IMAGE)" \
++		--output $@.new
++	mv $@.new $@
++endef
++
+ # If TCSUPPORT_FREE_BOOTBASE is enabled, bootloader will decompress the kernel
+ # at 0x80002000 instead of 0x80020000.
+ #
+diff --git a/target/linux/econet/image/en7528.mk b/target/linux/econet/image/en7528.mk
+index 7d6b4db9a..5b799f423 100644
+--- a/target/linux/econet/image/en7528.mk
++++ b/target/linux/econet/image/en7528.mk
+@@ -16,6 +16,22 @@ define Device/nokia_g2425ga
+ endef
+ TARGET_DEVICES += nokia_g2425ga
+ 
++# Separate flash DTS keeps the established RAM recovery image read-only.
++define Device/nokia_g2425ga_flash
++	$(call Device/tclinux-ubi)
++	$(Device/nokia_g2425ga)
++	DEVICE_VARIANT := Flash candidate
++	DEVICE_DTS := en7528_nokia_g2425ga_flash
++	FACTORY_SIZE := 34m
++	TRX_LOADADDR := 0x80002000
++	KERNEL := kernel-bin | append-dtb | tclinux-free-bootbase-jump | lzma | \
++		kernel-trx
++	IMAGE/tclinux.trx := append-kernel | pad-to $$$$(KERNEL_SIZE) | append-ubi | \
++		nokia-g2425ga-trx | check-size $$$$(FACTORY_SIZE)
++	IMAGES := tclinux.trx
++endef
++TARGET_DEVICES += nokia_g2425ga_flash
++
+ define Device/dasan_h660gm-a
+   $(call Device/tclinux-ubi)
+   DEVICE_VENDOR := DASAN
+diff --git a/target/linux/econet/image/nokia-g2425ga-trx.py b/target/linux/econet/image/nokia-g2425ga-trx.py
+new file mode 100644
+index 000000000..e50abd9f9
+--- /dev/null
++++ b/target/linux/econet/image/nokia-g2425ga-trx.py
+@@ -0,0 +1,103 @@
++#!/usr/bin/env python3
++"""Package a Nokia G-2425G-A TRX with its stock second-stage bootloader.
++
++The stock first stage locates bootram after the kernel and rootfs described by
++the HDR2 header. Keep the UBI region fixed and put bootram in a dedicated last
++eraseblock of image0, so UBI cannot erase it later.
++"""
++
++import argparse
++import lzma
++import struct
++import zlib
++from pathlib import Path
++
++BASE_HEADER_SIZE = 0x100
++HEADER_SIZE = 0x118
++KERNEL_END = 0x400000
++SLOT_SIZE = 0x2200000
++ERASEBLOCK = 0x20000
++BOOTRAM_OFFSET = SLOT_SIZE - ERASEBLOCK
++ROOTFS_CAPACITY = BOOTRAM_OFFSET - KERNEL_END
++
++
++def header(image: bytes) -> tuple[int, int, int, int, int]:
++    if image[:4] != b"HDR2":
++        raise ValueError("expected a little-endian HDR2 image")
++    header_size = struct.unpack_from("<I", image, 4)[0]
++    if header_size not in (BASE_HEADER_SIZE, HEADER_SIZE):
++        raise ValueError("unsupported HDR2 header size")
++    total, crc = struct.unpack_from("<II", image, 8)
++    kernel, rootfs = struct.unpack_from("<II", image, 0x50)
++    bootram = struct.unpack_from("<I", image, 0x9c)[0]
++    if total > len(image) or total != header_size + kernel + rootfs + bootram:
++        raise ValueError("HDR2 component lengths do not match total length")
++    if crc != (zlib.crc32(image[header_size:total]) ^ 0xFFFFFFFF):
++        raise ValueError("HDR2 JAMCRC mismatch")
++    return header_size, kernel, rootfs, bootram, total
++
++
++def build(base: bytes, stock: bytes) -> bytes:
++    base_hdr, base_kernel, base_rootfs, base_bootram, base_total = header(base[:KERNEL_END])
++    if base_hdr != BASE_HEADER_SIZE:
++        raise ValueError("base TRX must use OpenWrt's 0x100-byte HDR2 header")
++    if base_total != KERNEL_END or base_kernel != KERNEL_END - BASE_HEADER_SIZE:
++        raise ValueError("base TRX must have a 4 MiB padded kernel")
++    if struct.unpack_from("<I", base, 0x7c)[0] != 0x80002000:
++        raise ValueError("base TRX has the wrong free-bootbase load address")
++    if base_rootfs or base_bootram:
++        raise ValueError("base TRX must be a kernel-only TRX followed by UBI")
++    if not KERNEL_END < len(base) <= BOOTRAM_OFFSET:
++        raise ValueError("UBI image is missing or exceeds the reserved rootfs region")
++    if base[KERNEL_END:KERNEL_END + 4] != b"UBI#":
++        raise ValueError("base image has no UBI header at the 4 MiB boundary")
++    decoder = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE)
++    kernel = decoder.decompress(base[BASE_HEADER_SIZE:KERNEL_END])
++    if not decoder.eof or any(marker not in kernel for marker in
++                              (b"nokia,g-2425g-a", b"stock_fallback", b"nokia_bootram")):
++        raise ValueError("base kernel lacks the Nokia flash device tree")
++
++    stock_hdr, _, _, stock_bootram_size, stock_total = header(stock)
++    if stock_hdr != HEADER_SIZE:
++        raise ValueError("stock image must use Nokia's 0x118-byte HDR2 header")
++    if stock_bootram_size <= 0 or stock_bootram_size > ERASEBLOCK:
++        raise ValueError("stock bootram does not fit its reserved eraseblock")
++    bootram = stock[stock_total - stock_bootram_size:stock_total]
++    decoded = lzma.decompress(bootram, format=lzma.FORMAT_ALONE)
++    if len(decoded) < 0x40000 or b"free bootbase" not in decoded:
++        raise ValueError("stock bootram payload failed validation")
++
++    # Nokia's 24 extra header bytes shift the compressed kernel. Consume the
++    # same amount of trailing 0xff padding, preserving the 4 MiB UBI boundary.
++    shift = HEADER_SIZE - BASE_HEADER_SIZE
++    if base[KERNEL_END - shift:KERNEL_END] != b"\xff" * shift:
++        raise ValueError("kernel padding cannot accommodate Nokia header")
++    output = bytearray(base[:BASE_HEADER_SIZE] + b"\0" * shift +
++                       base[BASE_HEADER_SIZE:KERNEL_END - shift] +
++                       base[KERNEL_END:])
++    output.extend(b"\xff" * (BOOTRAM_OFFSET - len(output)))
++    output.extend(bootram)
++    struct.pack_into("<I", output, 4, HEADER_SIZE)
++    struct.pack_into("<I", output, 8, len(output))
++    struct.pack_into("<I", output, 0x50, KERNEL_END - HEADER_SIZE)
++    struct.pack_into("<I", output, 0x54, ROOTFS_CAPACITY)
++    struct.pack_into("<I", output, 0x9c, len(bootram))
++    struct.pack_into("<I", output, 12,
++                     zlib.crc32(output[HEADER_SIZE:]) ^ 0xFFFFFFFF)
++    header(output)
++    return bytes(output)
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--base", type=Path, required=True)
++    parser.add_argument("--stock", type=Path, required=True)
++    parser.add_argument("--output", type=Path, required=True)
++    args = parser.parse_args()
++    image = build(args.base.read_bytes(), args.stock.read_bytes())
++    args.output.write_bytes(image)
++    print(f"Nokia candidate TRX: {len(image)} bytes; bootram at {BOOTRAM_OFFSET:#x}")
++
++
++if __name__ == "__main__":
++    main()
+-- 
+2.56.1
+
