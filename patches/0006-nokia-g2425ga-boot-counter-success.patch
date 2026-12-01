@@ -1,0 +1,144 @@
+From 1b2c5610c62d5c896abfc11d7b339e7c2e3df9e9 Mon Sep 17 00:00:00 2001
+From: bhvym-sudo <bhavyamverma27@gmail.com>
+Date: Wed, 2 Dec 2026 04:30:05 +0530
+Subject: [PATCH] Reset Nokia flash boot counter after successful startup
+
+---
+ target/linux/econet/base-files/etc/rc.local   | 11 +++++
+ .../econet/base-files/sbin/nokia-boot-success | 39 +++++++++++++++
+ .../econet/dts/en7528_nokia_g2425ga_flash.dts | 47 +++++++++++++++++++
+ 3 files changed, 97 insertions(+)
+ create mode 100644 target/linux/econet/base-files/etc/rc.local
+ create mode 100755 target/linux/econet/base-files/sbin/nokia-boot-success
+
+diff --git a/target/linux/econet/base-files/etc/rc.local b/target/linux/econet/base-files/etc/rc.local
+new file mode 100644
+index 000000000..40f3ed4ab
+--- /dev/null
++++ b/target/linux/econet/base-files/etc/rc.local
+@@ -0,0 +1,11 @@
++#!/bin/sh
++
++# Only the persistent Nokia profile publishes this marker in its device tree.
++if [ -e /proc/device-tree/nokia,flash-profile ]; then
++	(
++		sleep 70
++		/sbin/nokia-boot-success
++	) >/dev/console 2>&1 &
++fi
++
++exit 0
+diff --git a/target/linux/econet/base-files/sbin/nokia-boot-success b/target/linux/econet/base-files/sbin/nokia-boot-success
+new file mode 100755
+index 000000000..aeee00908
+--- /dev/null
++++ b/target/linux/econet/base-files/sbin/nokia-boot-success
+@@ -0,0 +1,39 @@
++#!/bin/sh
++
++# Match the stock Imagetool "update" operation: clear boot_fail_num (word 4)
++# in both flag partitions only after the system has remained up for 70 seconds.
++set -eu
++
++# A flash-profile initramfs can also contain this script. Never touch NAND
++# flags unless the persistent UBI root volume is actually mounted on /rom.
++if ! awk '$1 ~ /^ubi[0-9]+:rootfs$/ && $2 == "/rom" && $3 == "squashfs" { found = 1 } END { exit !found }' /proc/mounts; then
++	echo "[nokia-g2425ga] skipping boot counter reset: persistent UBI root not mounted" > /dev/console
++	exit 0
++fi
++
++reset_flag_partition() {
++	part="$1"
++	image="/tmp/${part}.raw"
++	updated="/tmp/${part}.updated"
++	verify="/tmp/${part}.verify"
++
++	mtd dump "$part" > "$image" || return 1
++	[ "$(wc -c < "$image")" -eq 262144 ] || return 1
++	cp "$image" "$updated" || return 1
++	printf '\000\000\000\000' | dd of="$updated" bs=1 seek=16 conv=notrunc 2>/dev/null || return 1
++	mtd -f write "$updated" "$part" || return 1
++	mtd dump "$part" > "$verify" || return 1
++	[ "$(wc -c < "$verify")" -eq 262144 ] || return 1
++	value=$(dd if="$verify" bs=1 skip=16 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
++	[ "$value" = "00000000" ]
++}
++
++for part in flag flagback; do
++	if reset_flag_partition "$part"; then
++		echo "[nokia-g2425ga] cleared boot_fail_num in $part" > /dev/console
++	else
++		echo "[nokia-g2425ga] failed to clear boot_fail_num in $part" > /dev/console
++	fi
++done
++
++sync
+diff --git a/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts b/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
+index c6c5a7215..65e008ba7 100644
+--- a/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
++++ b/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
+@@ -3,8 +3,13 @@
+ /* Flash candidate: the RAM recovery DTS retains its read-only all_flash map. */
+ #include "en7528_nokia_g2425ga.dts"
+ 
++/ {
++	nokia,flash-profile;
++};
++
+ &nand {
+ 	econet,bmt;
++	econet,assert-reserve-size = <163>;
+ 
+ 	partitions {
+ 		/delete-node/ partition@0;
+@@ -75,5 +80,47 @@
+ 			reg = <0x06780000 0x00600000>;
+ 			read-only;
+ 		};
++
++		partition@6d80000 {
++			label = "bosa";
++			reg = <0x06d80000 0x00040000>;
++			read-only;
++		};
++
++		partition@6dc0000 {
++			label = "flag";
++			reg = <0x06dc0000 0x00040000>;
++			econet,enable-remap;
++		};
++
++		partition@6e00000 {
++			label = "flagback";
++			reg = <0x06e00000 0x00040000>;
++			econet,enable-remap;
++		};
++
++		partition@6e40000 {
++			label = "ri";
++			reg = <0x06e40000 0x00040000>;
++			read-only;
++		};
++
++		partition@6e80000 {
++			label = "riback";
++			reg = <0x06e80000 0x00040000>;
++			read-only;
++		};
++
++		partition@6ec0000 {
++			label = "data";
++			reg = <0x06ec0000 0x06e00000>;
++			read-only;
++		};
++
++		partition@ddc0000 {
++			label = "reservearea";
++			reg = <0x0ddc0000 0x00240000>;
++			read-only;
++		};
+ 	};
+ };
+-- 
+2.56.1
+

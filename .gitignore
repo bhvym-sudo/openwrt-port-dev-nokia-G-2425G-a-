@@ -6,6 +6,10 @@
 /config-fixed.xml
 /nokia-uart.log
 /analysis/stock-hardware/
+/analysis/stock-rootfs.squashfs
+/analysis/stock-rootfs-file-list.txt
+/analysis/Imagetool-stock-mips*
+/analysis/bootbase-first-stage-evidence.json
 
 # Extracted firmware, generated analysis, and logs
 /analysis/*.bin

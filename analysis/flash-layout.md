@@ -4,6 +4,15 @@ This is a candidate layout for a persistent OpenWrt image. No OpenWrt image
 has been written to NAND or booted from it yet. The normal RAM profile remains
 the recovery environment with a read-only `all_flash` view.
 
+The first flash-profile build produced
+`openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash-squashfs-tclinux.trx`
+(35,603,142 bytes; SHA-256
+`5e51d276df3b8d0e1eec04c613984f2eba2631fb55c89a4eee30708395c7337d`). Local
+checks confirmed its 280-byte header, valid JAMCRC, 4 MiB kernel boundary,
+Nokia flash-DTS strings in the kernel, UBI magic at slot offset `0x400000`,
+and bootram at `0x21e0000`. This build predates the boot-success counter
+handling described below and must not be used for the flash trial.
+
 ## Evidence from this unit
 
 The stock `/proc/mtd` backup and read-only `/dev/mtd0` reads from the RAM boot
@@ -44,9 +53,17 @@ in `bootbase-stage1-analysis.elf`.
 The stock flag backup shows the first five little-endian fields in order:
 `commit`, `next_active`, `image0_is_valid`, `image1_is_valid`, and
 `boot_fail_num`. The first stage increments the last field on each attempt.
-We have not yet identified or tested the stock firmware's success marker.
-Without an OpenWrt equivalent, even successful boots may eventually consume
-the retry allowance. That is a gate before calling the flash port stable.
+The stock rootfs shows the success marker: `rcS` starts
+`/usr/exe/clean_boot_fail_counter.sh`, which waits 70 seconds and runs
+`Imagetool update`. Static inspection of that MIPS utility's
+`Image_flag_update` routine shows `update` clears the 32-bit counter at offset
+16 and writes both flags partitions while preserving the other flag fields.
+The flash profile now includes `flag` and `flagback` MTD partitions and a
+Nokia-only startup helper that follows this behavior and verifies each write.
+It refuses to run unless `/proc/mounts` shows the persistent `ubiN:rootfs`
+volume mounted as squashfs on `/rom`; this prevents a RAM initramfs boot from
+changing the NAND flags. This replacement still needs a build and hardware
+validation of the persistent root mount and flag writes.
 
 The first stage reads bootram, kernel, and rootfs lengths from header offsets
 `0x9c`, `0x50`, and `0x54`. It locates bootram at
@@ -85,14 +102,15 @@ the stock bootram. Keep it out of public releases. Keep the original
 ## Validation still required before any write
 
 1. Build the Nokia flash candidate and inspect its header, UBI and bootram
-   offsets. The output contains the stock bootram and is local-only.
-2. Verify the BMT mapping and exact MTD layout on the router with read-only
-   probes. The flash DTS enables the EcoNet BMT used by the stock bootloader;
-   current RAM boots did not enable it.
-3. Establish and test the image0 selection and recovery path using the backed
-   up image1 and bootloader. Selection and the eight-failure fallback are
-   supported by static analysis only. Do not change flags before the candidate
-   is ready.
+   offsets. The output contains the stock bootram and is local-only. Rebuild
+   after the success-counter helper was added.
+2. RAM-boot the flash-profile initramfs and inspect `/proc/mtd` plus the BMT
+   logs. The DTS asserts the stock 163-block BMT reserve; current RAM boots
+   did not enable BMT.
+3. Confirm the flash boot mounts `ubiN:rootfs` on `/rom`, then test counter
+   reset and image0 selection/recovery using stock image1 and the backed-up
+   bootloader. The helper's NAND flag writes have not been run on hardware.
+   Selection and fallback logic are static findings only.
 4. Resolve factory 5 GHz calibration for the flash image. The present private
    RAM test image embeds device-specific EEPROM in its DTB; the flash
    candidate does not yet do this.

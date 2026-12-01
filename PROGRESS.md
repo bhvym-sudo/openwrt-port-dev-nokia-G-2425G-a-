@@ -7,13 +7,28 @@ OpenWrt image has been written to flash.
 
 ## 2026-12-02 — Persistent flash candidate source
 
+- Built the first Nokia flash-profile image and checked its header, JAMCRC,
+  kernel DT strings, UBI offset, and appended bootram. The image is
+  35,603,142 bytes (SHA-256
+  `5e51d276df3b8d0e1eec04c613984f2eba2631fb55c89a4eee30708395c7337d`). It
+  predates the success-counter helper added after this build, so do not flash
+  this artifact.
+- Extracted the stock rootfs and found the boot-success sequence in `rcS`:
+  after 70 seconds, `clean_boot_fail_counter.sh` invokes `Imagetool update`.
+  Disassembly of `Image_flag_update` shows `update` zeroes `boot_fail_num`
+  (flag word at byte offset 16) and writes both flag partitions. Added the
+  two flag MTD partitions, reserve-size assertion, and a Nokia flash-only
+  OpenWrt helper that mirrors and verifies this reset. The helper refuses to
+  run unless persistent UBI `rootfs` is mounted at `/rom`, so RAM initramfs
+  testing will not write the boot flags. Rebuild and test the flash boot path
+  before attempting any firmware NAND write.
 - First-stage bootbase analysis found that it selects `next_active` when the
   flags agree and loads the appended bootram after the 280-byte header,
   compressed kernel, and rootfs. It reads the Nokia CRC from that same
   header. The current `image0_is_valid=0` does not itself block a trial boot
   of image0; when the boot counter exceeds eight, first-stage code selects
-  the other slot. OpenWrt still needs a success marker that resets the
-  counter. This remains untested on hardware. See
+  the other slot. The reset helper now mirrors the stock mechanism, but its
+  MTD writes and fallback behavior remain untested on hardware. See
   `analysis/flash-layout.md` for the exact offsets and recovery limits.
 
 Read-only hashes from the current RAM boot matched the backed-up stock

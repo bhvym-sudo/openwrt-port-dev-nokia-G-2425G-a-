@@ -1,8 +1,9 @@
 # Nokia G-2425G-A OpenWrt port
 
 OpenWrt boots from RAM on this Nokia ONT. The stock firmware and flash remain
-intact. A separate persistent flash candidate is under development; it has
-not been built for this board or flashed yet. The tested RAM image retains a
+intact. A separate persistent flash candidate has been built once, but that
+image predates the new boot-success counter helper and must be rebuilt. No
+OpenWrt image has been written to flash. The tested RAM image retains a
 read-only all-flash MTD view.
 
 For the chronological work log, see [PROGRESS.md](PROGRESS.md). Hardware
@@ -25,7 +26,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | Board LEDs | `mt76-phy0` visibly controls 2.4 GHz. Stock driver decoding and live tests confirmed Power green GPIO8 and Power red GPIO28; other candidates need individual label/polarity checks before adding `gpio-leds` nodes |
 | Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
 | GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
-| Persistent flash | Image0 layout and stock bootram format mapped; flash image source added but build, BMT checks, calibration, boot and recovery remain unverified |
+| Persistent flash | Candidate image format checked; source now includes stock-style boot counter reset and flag partitions. Rebuild, RAM-profile MTD/BMT checks, calibration, flash boot, and recovery remain unverified |
 
 ## Persistent flash work
 
@@ -206,10 +207,10 @@ iw dev
    board's LED output pins separately; the button
    labeled LED is an input and does not identify an LED GPIO. Do not bind the
    untested Reset control yet.
-4. Find the 2.4 GHz radio calibration path. A Nokia flash candidate profile
-   and stock NAND map now exist; build and verify the candidate locally, then
-   establish a recovery procedure and a way for OpenWrt to mark a successful
-   boot before writing image0. See [flash layout](analysis/flash-layout.md).
+4. Find the 2.4 GHz radio calibration path. Rebuild the Nokia flash profile
+   with the new boot-counter reset helper, then verify the image and helper
+   behavior in a safe test before writing image0. See
+   [flash layout](analysis/flash-layout.md).
 5. Add and test LuCI/uhttpd after setting a root password. Add FTP only if
    needed; GPON requires separate driver and hardware investigation because
    the stock implementation is proprietary.
