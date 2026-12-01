@@ -26,7 +26,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | Board LEDs | `mt76-phy0` visibly controls 2.4 GHz. Stock driver decoding and live tests confirmed Power green GPIO8 and Power red GPIO28; other candidates need individual label/polarity checks before adding `gpio-leds` nodes |
 | Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
 | GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
-| Persistent flash | Rebuilt candidate passes local HDR2/CRC/UBI/bootram checks; stock-style boot-counter reset and flag partitions are included. BMT/MTD hardware behavior, persistent boot, calibration, and recovery remain unverified |
+| Persistent flash | Candidate passes local format checks and exposes the mapped partitions in RAM; BMT then reports missing BBT and gives up. Treat NAND writes as unsafe until the stock BBT format is understood |
 
 ## Persistent flash work
 

@@ -5,6 +5,24 @@ This is the chronological record for the Nokia G-2425G-A OpenWrt port. The
 and testing the RAM image. All OpenWrt boots recorded here used RAM; no
 OpenWrt image has been written to flash.
 
+## 2026-12-02 — Flash-profile RAM test exposed BBT initialization issue
+
+- Booted the flash-profile initramfs from RAM. `/proc/mtd` shows image0 at
+  `0x00080000`, UBI at `0x00480000` (`0x01de0000` bytes), bootram reserved at
+  `0x02260000`, and the expected stock fallback/flag/data partition labels.
+- The BMT driver found the existing BMT at block 2047 and enabled the marked
+  remap ranges. It then reported `BBT not found and
+  econet,can-write-factory-bbt is unset, giving up`. Although partitions are
+  listed, BMT initialization did not complete; treat NAND mapping and writes
+  as unsafe until understood. Driver source warns that factory BBT
+  reconstruction may cause data loss. A 250-versus-1000 BBT table-size
+  mismatch is a possibility to investigate, not a confirmed explanation.
+- The persistent `ubiN:rootfs` mount check did not match in this RAM boot. The
+  flash-only startup helper therefore skipped the boot-counter write. No NAND
+  data was written. Next: read-only inspection of the stock BBT/reserve blocks
+  and comparison with the driver parser. Details are in
+  [flash-layout.md](analysis/flash-layout.md).
+
 ## 2026-12-02 — Flash candidate rebuilt and format-checked
 
 - The build with the persistent profile and boot-counter helper completed

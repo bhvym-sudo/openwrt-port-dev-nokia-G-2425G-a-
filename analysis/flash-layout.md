@@ -74,6 +74,33 @@ volume mounted as squashfs on `/rom`; this prevents a RAM initramfs boot from
 changing the NAND flags. This replacement still needs a build and hardware
 validation of the persistent root mount and flag writes.
 
+## 2026-12-02 — Flash-profile initramfs BMT finding
+
+The flash-profile initramfs was transferred and booted from RAM. Its MTD map
+has the expected image0 layout: `tclinux` at `0x00080000`, a 4 MiB kernel
+subpartition, UBI at `0x00480000` with size `0x01de0000`, and the reserved
+`nokia_bootram` eraseblock at `0x02260000`. It also exposes the stock fallback,
+flag copies, RI/backups, and other stock data ranges. `/proc/mounts` confirms
+that persistent `ubiN:rootfs` is not mounted, so this boot did not run the
+boot-counter reset helper and did not write the flags.
+
+The NAND driver found the existing BMT at block 2047 and installed the
+requested remap ranges, but then logged:
+`BBT not found and econet,can-write-factory-bbt is unset, giving up`. The
+driver source confirms that missing BBT causes BMT initialization to return
+`-EIO` unless factory-BBT writing/reconstruction is explicitly enabled. The
+MTD partitions still appeared in `/proc/mtd`, but that does not prove the
+mapping layer initialized successfully or that writes are safe. Do not write
+the candidate or boot-counter flags until this is resolved.
+
+The driver supports different factory BBT table sizes (250 or 1000 entries;
+default 1000), so a format/table-size mismatch is one possibility, not a
+confirmed cause. Enabling `econet,can-write-factory-bbt` is not a casual fix:
+the driver warns that rebuilding the factory BBT can cause data loss. Next
+session: inspect the stock reserve blocks and bootloader BBT format read-only,
+compare it with the driver's parser/table-size settings, and choose a
+non-destructive way to initialize BMT support before any NAND write.
+
 The first stage reads bootram, kernel, and rootfs lengths from header offsets
 `0x9c`, `0x50`, and `0x54`. It locates bootram at
 `slot_start + 0x118 + kernel_len + rootfs_len`. The candidate packer places
