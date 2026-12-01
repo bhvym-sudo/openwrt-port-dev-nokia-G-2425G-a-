@@ -206,9 +206,10 @@ iw dev
    board's LED output pins separately; the button
    labeled LED is an input and does not identify an LED GPIO. Do not bind the
    untested Reset control yet.
-4. Find the 2.4 GHz radio calibration path. Build a verified Nokia NAND
-   partition map and recovery procedure
-   before considering a persistent flash image.
+4. Find the 2.4 GHz radio calibration path. A Nokia flash candidate profile
+   and stock NAND map now exist; build and verify the candidate locally, then
+   establish a recovery procedure and a way for OpenWrt to mark a successful
+   boot before writing image0. See [flash layout](analysis/flash-layout.md).
 5. Add and test LuCI/uhttpd after setting a root password. Add FTP only if
    needed; GPON requires separate driver and hardware investigation because
    the stock implementation is proprietary.

@@ -7,6 +7,15 @@ OpenWrt image has been written to flash.
 
 ## 2026-12-02 — Persistent flash candidate source
 
+- First-stage bootbase analysis found that it selects `next_active` when the
+  flags agree and loads the appended bootram after the 280-byte header,
+  compressed kernel, and rootfs. It reads the Nokia CRC from that same
+  header. The current `image0_is_valid=0` does not itself block a trial boot
+  of image0; when the boot counter exceeds eight, first-stage code selects
+  the other slot. OpenWrt still needs a success marker that resets the
+  counter. This remains untested on hardware. See
+  `analysis/flash-layout.md` for the exact offsets and recovery limits.
+
 Read-only hashes from the current RAM boot matched the backed-up stock
 bootloader, romfile, image0, image1, OFLT and config region starts. Both stock
 34 MiB firmware backups are byte-identical. Static inspection of the

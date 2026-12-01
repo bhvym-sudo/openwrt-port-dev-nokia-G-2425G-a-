@@ -26,6 +26,35 @@ is the stock fallback. The `bootram> switchImage` handler was inspected
 statically: it toggles the selected image and writes flag and flagback at
 `0x06dc0000` and `0x06e00000`. This has **not** been executed for the candidate.
 
+Static analysis of the extracted **first-stage** bootbase clarifies startup.
+Its `selectImage` routine reads the flags, increments `boot_fail_num`, and
+selects `next_active` when `commit` agrees with it. It does not reject a slot
+merely because `image0_is_valid` is currently zero. When the recorded boot
+counter exceeds eight, it changes selection and validity flags to the other
+slot. The counter is incremented on each attempt; a successful boot must
+reset it somewhere later.
+The observed stock state (`commit=1`, `next_active=1`, `active=1`,
+`image0_is_valid=0`, `image1_is_valid=1`) therefore does not by itself prevent
+one trial boot of image0. The routine writes both flag copies on each start,
+so even a trial boot changes stock metadata. This is code analysis, not a
+tested recovery procedure. Relevant first-stage routines are at `0x83fb825c`
+(selection), `0x83fb8520` (bootram loading), and `0x83fb689c` (HDR2 CRC check)
+in `bootbase-stage1-analysis.elf`.
+
+The stock flag backup shows the first five little-endian fields in order:
+`commit`, `next_active`, `image0_is_valid`, `image1_is_valid`, and
+`boot_fail_num`. The first stage increments the last field on each attempt.
+We have not yet identified or tested the stock firmware's success marker.
+Without an OpenWrt equivalent, even successful boots may eventually consume
+the retry allowance. That is a gate before calling the flash port stable.
+
+The first stage reads bootram, kernel, and rootfs lengths from header offsets
+`0x9c`, `0x50`, and `0x54`. It locates bootram at
+`slot_start + 0x118 + kernel_len + rootfs_len`. The candidate packer places
+that address at the start of image0's reserved last eraseblock. The same
+first-stage CRC routine starts at header offset `0x118`; this confirms why a
+generic 256-byte HDR2 cannot serve as the Nokia factory image.
+
 The stock image is `HDR2` with a **280-byte** header. Its kernel starts at
 `0x118`, and the header reports compressed kernel size `4,098,754`, rootfs
 size `24,147,231`, and second-stage bootram size `82,630` bytes. The total
@@ -61,7 +90,9 @@ the stock bootram. Keep it out of public releases. Keep the original
    probes. The flash DTS enables the EcoNet BMT used by the stock bootloader;
    current RAM boots did not enable it.
 3. Establish and test the image0 selection and recovery path using the backed
-   up image1 and bootloader. Do not change flags before the candidate is ready.
+   up image1 and bootloader. Selection and the eight-failure fallback are
+   supported by static analysis only. Do not change flags before the candidate
+   is ready.
 4. Resolve factory 5 GHz calibration for the flash image. The present private
    RAM test image embeds device-specific EEPROM in its DTB; the flash
    candidate does not yet do this.
