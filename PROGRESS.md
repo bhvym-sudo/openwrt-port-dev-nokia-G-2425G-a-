@@ -5,6 +5,21 @@ This is the chronological record for the Nokia G-2425G-A OpenWrt port. The
 and testing the RAM image. All OpenWrt boots recorded here used RAM; no
 OpenWrt image has been written to flash.
 
+## 2026-12-02 — Flash candidate rebuilt and format-checked
+
+- The build with the persistent profile and boot-counter helper completed
+  through `package/index json_overview_image_info checksum`. The resulting
+  private TRX is 35,603,142 bytes, SHA-256
+  `d062e318f0e7a9d8525c2f6e11c8d0c40f86ff9a581e539b2b2d76d1fc48e523`.
+- Local checks passed for the 280-byte HDR2 header, total/component lengths,
+  JAMCRC, UBI magic at offset `0x400000`, bootram at `0x21e0000`, exact match
+  to stock bootram, decompressible kernel/bootram, and Nokia flash DTS markers
+  in the kernel. The staged root filesystem contains the counter helper.
+- This verifies image packaging only. BMT/MTD behavior, persistent UBI mount,
+  counter reset on a flash boot, image selection/recovery, and 5 GHz
+  calibration still need hardware validation. No NAND write or flash boot has
+  occurred.
+
 ## 2026-12-02 — Persistent flash candidate source
 
 - Built the first Nokia flash-profile image and checked its header, JAMCRC,

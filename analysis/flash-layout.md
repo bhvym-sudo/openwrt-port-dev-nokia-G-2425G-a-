@@ -10,8 +10,17 @@ The first flash-profile build produced
 `5e51d276df3b8d0e1eec04c613984f2eba2631fb55c89a4eee30708395c7337d`). Local
 checks confirmed its 280-byte header, valid JAMCRC, 4 MiB kernel boundary,
 Nokia flash-DTS strings in the kernel, UBI magic at slot offset `0x400000`,
-and bootram at `0x21e0000`. This build predates the boot-success counter
-handling described below and must not be used for the flash trial.
+and bootram at `0x21e0000`. It predates the boot-success counter handling and
+must not be used for a flash trial.
+
+After adding that handling, the profile was rebuilt on 2026-12-02. The new
+TRX is the same size, 35,603,142 bytes, with SHA-256
+`d062e318f0e7a9d8525c2f6e11c8d0c40f86ff9a581e539b2b2d76d1fc48e523`.
+Independent local checks passed for its HDR2 header and component lengths,
+JAMCRC, UBI magic at `0x400000`, stock bootram at `0x21e0000`, decompression
+of the kernel and bootram, and the flash DTS markers. The helper is present in
+the staged root filesystem. These checks validate packaging, not hardware
+flash behavior; no image has been written to NAND or booted from flash.
 
 ## Evidence from this unit
 
@@ -101,9 +110,9 @@ the stock bootram. Keep it out of public releases. Keep the original
 
 ## Validation still required before any write
 
-1. Build the Nokia flash candidate and inspect its header, UBI and bootram
-   offsets. The output contains the stock bootram and is local-only. Rebuild
-   after the success-counter helper was added.
+1. The current candidate's header, CRC, UBI/bootram offsets, stock bootram,
+   and embedded Nokia flash DTS have passed local checks. Keep this TRX local
+   because it contains the stock bootram.
 2. RAM-boot the flash-profile initramfs and inspect `/proc/mtd` plus the BMT
    logs. The DTS asserts the stock 163-block BMT reserve; current RAM boots
    did not enable BMT.
