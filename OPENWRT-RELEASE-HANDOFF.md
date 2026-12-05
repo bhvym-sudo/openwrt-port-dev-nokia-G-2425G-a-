@@ -33,12 +33,24 @@ self-built binary an official OpenWrt image.
 - The normal read-only initramfs has booted from RAM. Serial console, wired
   lan4/DHCP/SSH, both Wi-Fi APs, factory MAC extraction, and USB storage have
   some live test evidence. See `README.md` for exact scope and gaps.
-- The persistent flash candidate has passed offline header, CRC, DTB, and
-  layout checks. It has **never been written to NAND or booted from NAND**.
+- The persistent flash candidate passed offline header, CRC, DTB, and layout
+  checks. It was written and verified in image0 on 2026-12-05 and booted twice
+  from NAND. Stock image1 remains intact. The corrected boot-success helper
+  is currently in persistent overlay and source patch 0008. A fixed image was
+  rebuilt offline but has not been flashed. Install and test it before factory
+  reset or a public release.
 - A full read of `stock_fallback` (`/dev/mtd7` in the corrected RAM boot)
   matched the saved image1 backup SHA-256
   `b8ed3639fc0296ded26f740307c5629087e9b3860215e0cc163245d735c1e4f8`.
-  The bootloader recovery switch remains untested.
+  Automatic stock-to-stock fallback was then observed; manual switching and
+  recovery from a damaged slot remain untested.
+- Read-only SSH reconnaissance found both current flag copies equal at
+  `(commit=0, next_active=0, image0_valid=1, image1_valid=0,
+  boot_fail_num=8)`. The stock bootloader increments this counter even when
+  OpenWrt RAM boots. The next uninterrupted boot selected verified stock
+  image1, reset the counter, and reached stock Linux. Keep raw flag backups
+  private and consult `analysis/slot-recovery-plan.md` before any manual
+  slot-switch command.
 - Previous flash-profile RAM boot found BMT but rejected the factory BBT.
   A read-only NAND reserve backup showed a 250-entry BBT. The flash DTS now
   contains `econet,bbt-table-size = <250>`. The corrected initramfs was
@@ -48,11 +60,11 @@ self-built binary an official OpenWrt image.
 - Current corrected flash-profile RAM image SHA-256:
   `36573ee1c3fd773218786da9837402437a1985e0f7171d81379886746f54402b`.
   Current private TRX SHA-256:
-  `c17df15d9d28c5deea207eebfc8fdc99c22e2de34fcdff1a1d8e0f71d5f3c2f3`.
+  `0b54661cc220d62ed8cef9755e346d5455bfdeaf8f7037916732e756ab1c925f`.
   Recalculate hashes if files change.
 - `openwrt/` is a separate Git checkout ignored by the parent repository.
-  The parent `patches/` directory exports project changes; patch 0007 is the
-  new BBT-size setting. Verify the patch series against the current checkout
+  The parent `patches/` directory exports project changes; patch 0007 adds
+  the BBT-size setting and patch 0008 fixes the boot-success helper. Verify the patch series against the current checkout
   before proposing upstream work. Existing local commits are development
   history, not yet a review-ready upstream series.
 

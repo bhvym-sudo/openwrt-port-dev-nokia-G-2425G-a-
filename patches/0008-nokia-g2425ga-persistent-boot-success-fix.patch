@@ -1,0 +1,34 @@
+diff --git a/target/linux/econet/base-files/sbin/nokia-boot-success b/target/linux/econet/base-files/sbin/nokia-boot-success
+index aeee00908..7c32c2bcb 100755
+--- a/target/linux/econet/base-files/sbin/nokia-boot-success
++++ b/target/linux/econet/base-files/sbin/nokia-boot-success
+@@ -6,7 +6,18 @@ set -eu
+ 
+ # A flash-profile initramfs can also contain this script. Never touch NAND
+ # flags unless the persistent UBI root volume is actually mounted on /rom.
+-if ! awk '$1 ~ /^ubi[0-9]+:rootfs$/ && $2 == "/rom" && $3 == "squashfs" { found = 1 } END { exit !found }' /proc/mounts; then
++# On this board the mounted squashfs source is /dev/root; the rootfs UBI
++# volume is visible separately in sysfs.
++rootfs_ubi_found=0
++for name in /sys/class/ubi/ubi[0-9]*_[0-9]*/name; do
++	[ -r "$name" ] || continue
++	if [ "$(cat "$name")" = rootfs ]; then
++		rootfs_ubi_found=1
++		break
++	fi
++done
++if ! awk '$1 == "/dev/root" && $2 == "/rom" && $3 == "squashfs" { found = 1 } END { exit !found }' /proc/mounts ||
++	[ "$rootfs_ubi_found" -ne 1 ]; then
+ 	echo "[nokia-g2425ga] skipping boot counter reset: persistent UBI root not mounted" > /dev/console
+ 	exit 0
+ fi
+@@ -24,8 +35,7 @@ reset_flag_partition() {
+ 	mtd -f write "$updated" "$part" || return 1
+ 	mtd dump "$part" > "$verify" || return 1
+ 	[ "$(wc -c < "$verify")" -eq 262144 ] || return 1
+-	value=$(dd if="$verify" bs=1 skip=16 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+-	[ "$value" = "00000000" ]
++	cmp -s "$updated" "$verify"
+ }
+ 
+ for part in flag flagback; do

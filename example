@@ -1,0 +1,20 @@
+printf 'Wi-Fi password (8–63 characters): '
+read -r -s WIFI_KEY
+printf '\n'
+
+uci set wireless.radio0.country='PK'
+uci set wireless.radio1.country='PK'
+
+uci set wireless.default_radio0.ssid='Nokia-OpenWrt-2G'
+uci set wireless.default_radio0.encryption='psk2'
+uci set wireless.default_radio0.key="$WIFI_KEY"
+uci set wireless.default_radio0.disabled='0'
+
+uci set wireless.default_radio1.ssid='Nokia-OpenWrt-5G'
+uci set wireless.default_radio1.encryption='psk2'
+uci set wireless.default_radio1.key="$WIFI_KEY"
+uci set wireless.default_radio1.disabled='0'
+
+uci commit wireless
+unset WIFI_KEY
+wifi reload

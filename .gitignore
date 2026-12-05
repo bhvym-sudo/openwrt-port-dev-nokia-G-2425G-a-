@@ -1,6 +1,7 @@
 # Local stock firmware and device-specific secrets
 /stock-backup/
 /bootpasswd.txt
+/sshpass.txt
 /config.cfg
 /configold.cfg
 /config-fixed.xml

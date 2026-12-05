@@ -1,7 +1,10 @@
 # Nokia G-2425G-A flash bring-up
 
-This is a candidate layout for a persistent OpenWrt image. No OpenWrt image
-has been written to NAND or booted from it yet. The normal RAM profile remains
+This is the layout for a persistent OpenWrt image. The first OpenWrt candidate
+was written to image0 and verified on 2026-12-05, then booted twice from NAND.
+The boot-success helper needed a live overlay fix; see
+`first-nand-boot-2026-12-05.log`.
+The normal RAM profile remains
 the recovery environment with a read-only `all_flash` view.
 
 The first flash-profile build produced
@@ -20,10 +23,12 @@ Independent local checks passed for its HDR2 header and component lengths,
 JAMCRC, UBI magic at `0x400000`, stock bootram at `0x21e0000`, decompression
 of the kernel and bootram, and the flash DTS markers. The helper is present in
 the staged root filesystem. These checks validate packaging, not hardware
-flash behavior; no image has been written to NAND or booted from flash.
+flash behavior. At that stage, no image had been written to NAND. The later
+2026-12-05 write is recorded in `image0-first-write-2026-12-05.log`; the later
+NAND boot is recorded in `first-nand-boot-2026-12-05.log`.
 
 On 2026-12-05, the 250-entry BBT setting was added and the profile was rebuilt
-again. The current private TRX is 35,603,142 bytes with SHA-256
+again. The TRX first flashed to image0 was 35,603,142 bytes with SHA-256
 `c17df15d9d28c5deea207eebfc8fdc99c22e2de34fcdff1a1d8e0f71d5f3c2f3`.
 The new flash-profile initramfs SHA-256 is
 `36573ee1c3fd773218786da9837402437a1985e0f7171d81379886746f54402b`.
@@ -46,7 +51,28 @@ subsequently read all 272 eraseblocks of `/dev/mtd7` (`stock_fallback`), and
 the SHA-256 exactly matched the saved stock image1 backup:
 `b8ed3639fc0296ded26f740307c5629087e9b3860215e0cc163245d735c1e4f8`.
 This verifies fallback partition read integrity under the current flash
-profile. The bootloader fallback procedure is still untested.
+profile. Automatic stock-to-stock selection of image1 was subsequently
+observed on UART; see `stock-failover-2026-12-05.log`. A later manual
+`switchImage` selected image0 and OpenWrt booted from it.
+
+Read-only SSH reconnaissance of the same RAM boot saved both 256 KiB flag
+partitions privately. They are byte-identical and decode to
+`(commit=0, next_active=0, image0_valid=1, image1_valid=0, boot_fail_num=8)`.
+This differs from the original stock backup `(1, 1, 0, 1, 0)`. The first-stage
+bootloader updates flag metadata on each boot, including RAM boots. The
+OpenWrt helper's observed `skipping boot counter reset` message only proves
+that the helper did not itself write the flags. Based on the first-stage code,
+the next boot increments eight to nine, flips selection to image1, and resets
+the counter. The subsequent UART boot confirmed this transition and stock
+startup on image1. Manual `switchImage` was subsequently tested once to select
+image0 for the first OpenWrt NAND boot.
+
+The full private RAM-boot `dmesg` is saved at
+`analysis/flash-profile-ram-dmesg-2026-12-05.log`. It has no NAND read/ECC
+errors, but does report no valid UBI magic in `mtd5` because image0 still
+contains the stock format, plus the known MT7663 EEPROM and PHY LED pinctrl
+issues. Keep these errors in the release evidence; the UBI message should be
+rechecked after a persistent OpenWrt image is eventually installed.
 
 ## Evidence from this unit
 
@@ -191,7 +217,8 @@ the stock bootram. Keep it out of public releases. Keep the original
 3. Confirm the flash boot mounts `ubiN:rootfs` on `/rom`, then test counter
    reset and image0 selection/recovery using stock image1 and the backed-up
    bootloader. The helper's NAND flag writes have not been run on hardware.
-   Selection and fallback logic are static findings only.
+   Automatic stock-to-stock fallback is observed; manual selection and
+   recovery from a damaged image0 remain untested.
 4. Resolve factory 5 GHz calibration for the flash image. The present private
    RAM test image embeds device-specific EEPROM in its DTB; the flash
    candidate does not yet do this.
@@ -201,3 +228,5 @@ the stock bootram. Keep it out of public releases. Keep the original
 
 Do not use the existing initramfs `.bin` as a flash image. Do not write the
 candidate until the remaining checks and recovery procedure are complete.
+The planned stock-to-stock selector check and its preconditions are in
+[`slot-recovery-plan.md`](slot-recovery-plan.md).

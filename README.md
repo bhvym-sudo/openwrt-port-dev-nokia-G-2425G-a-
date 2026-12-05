@@ -1,11 +1,15 @@
 # Nokia G-2425G-A OpenWrt port
 
-OpenWrt boots from RAM on this Nokia ONT. The stock firmware and flash remain
-intact. A separate persistent flash candidate has been rebuilt with the
-boot-success counter helper and the stock 250-entry BBT setting, but neither
-change has been validated by a flash boot. No OpenWrt image has been written
-to flash. The normal recovery RAM profile retains a read-only all-flash MTD
-view; the separate flash-profile RAM image exposes the candidate partitions.
+OpenWrt now boots from image0 on this Nokia ONT. It has survived a second
+NAND boot with persistent UBI overlay. Stock image1 remains intact as the
+fallback. The stock first-stage bootloader
+updates its boot flags and failure counter on every boot. The candidate
+includes the stock 250-entry BBT setting. A boot-success helper bug found on
+the first NAND boot was fixed in source and the live persistent overlay; the
+flashed squashfs still has the old helper. A fixed image was rebuilt offline
+but has not been flashed. The normal recovery RAM profile retains a
+read-only all-flash MTD view; the separate flash-profile RAM image exposes the
+candidate partitions.
 
 For the chronological work log, see [PROGRESS.md](PROGRESS.md). Hardware
 inventory and bootloader notes are under [analysis](analysis/).
@@ -18,7 +22,7 @@ The future upstream submission and release checklist is in
 | Function | Result |
 | --- | --- |
 | RAM boot and console | Works at 115200 8N1; four MIPS CPUs and 256 MiB RAM detected |
-| NAND | 256 MiB Micron SPI NAND detected; corrected flash-profile RAM boot finds the factory BBT and BMT; complete stock fallback partition matches its SHA-256 backup; image0 reads and writes remain untested |
+| NAND | 256 MiB Micron SPI NAND detected; corrected flash-profile RAM boot finds factory BBT/BMT; stock image0 was backed up and matched before the first OpenWrt write; OpenWrt image0 write and verification passed; stock fallback remains intact |
 | Wired LAN | DSA switch and LAN bridge work; lan4 has a 1 Gbps link; lan1–lan3 need physical tests |
 | LAN DHCP and SSH | Computer received 192.168.1.123/24 and logged in as root over wired SSH |
 | 2.4 GHz radio | MT7603 WPA2 AP works; phone received DHCP and replied to 3/3 router pings |
@@ -30,7 +34,7 @@ The future upstream submission and release checklist is in
 | Board LEDs | `mt76-phy0` visibly controls 2.4 GHz. Stock driver decoding and live tests confirmed Power green GPIO8 and Power red GPIO28; other candidates need individual label/polarity checks before adding `gpio-leds` nodes |
 | Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
 | GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
-| Persistent flash | Corrected flash-profile image has passed RAM boot BBT/BMT initialization, boot-counter skip, and fallback readback; persistent boot, recovery, and upgrade remain untested. Do not write NAND yet |
+| Persistent flash | OpenWrt image0 boots from NAND and retains UBI overlay across reboot. Corrected overlay helper automatically clears the boot counter; stock image1 remains intact. A fixed squashfs image is rebuilt offline but not flashed. Damaged-slot recovery and upgrade remain to test |
 
 ## Persistent flash work
 
@@ -38,19 +42,22 @@ The [flash layout and validation notes](analysis/flash-layout.md) explain the
 separate Nokia flash profile and what must pass before any NAND write. It
 preserves stock image1 as a recovery slot. The existing RAM profile and its
 upload commands below remain the tested way to boot OpenWrt today.
+The next controlled recovery check is outlined in
+[slot-recovery-plan.md](analysis/slot-recovery-plan.md).
 
 The complete stock fallback partition was read through the corrected flash
 profile and matched the saved stock image1 SHA-256. This confirms the recovery
-slot's contents are still intact; it does not prove the bootloader will select
-that slot after a failed flash boot.
+slot's contents are still intact. The following UART boot confirmed automatic
+selection of stock image1 at the counter threshold; see
+[failover evidence](analysis/stock-failover-2026-12-05.log).
 
 ## Progress dashboard
 
 This dashboard groups the checks by device function. Each labeled row is one
 check: green passed, yellow partial or constrained, dark not tested, and red
 blocked. The overall percentage counts a partial check as half complete. It is
-a test coverage snapshot for RAM boots; it does not mean the firmware is stable
-or installed to flash. Historical detail stays in [PROGRESS.md](PROGRESS.md).
+a test coverage snapshot that predates the first NAND boot; it does not mean
+the firmware is fully tested. Historical detail stays in [PROGRESS.md](PROGRESS.md).
 
 ![Nokia G-2425G-A OpenWrt test progress dashboard](progress-map.svg)
 

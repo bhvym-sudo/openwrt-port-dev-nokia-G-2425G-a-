@@ -1,9 +1,150 @@
 # Development log
 
+## 2026-12-05 — Both Wi-Fi APs enabled and password corrected
+
+The owner enabled 2.4 GHz and 5 GHz WPA2 APs with UCI. Pasting the command
+block caused the hidden `read -s` prompt to consume the following command as
+the initial 11-character key. Replaced that key on both APs with the same
+new 20-character random password; `uci commit` and `wifi reload` succeeded.
+Verified both keys have length 20, both AP interfaces exist, and hostapd
+reloaded each passphrase. The password is intentionally absent from this log.
+
+## 2026-12-05 — Persistent image0 missing private 5 GHz calibration
+
+After another reboot, `mt7615e` requested
+`mediatek/nokia-g2425ga-mt7663-eeprom.bin` and reported it unavailable.
+The 1,536-byte factory EEPROM is present in the private stock config backup
+at `analysis/stock-hardware/config-ubi/0/configs/bin_ac/RT30xxEEPROM.bin`
+(SHA-256 `eb4f9b61033f0667e8c380f2c8ce23f1185a1c7ab939073c29769d8c988514a1`).
+It was intentionally excluded from the distributable flash image. The
+`mt7663pr2h.bin` to `mt7663pr2h_rebb.bin` message is a firmware fallback;
+previous boots continued to the N9 firmware version after it. `scp` failed
+because the image has no `/usr/libexec/sftp-server`; no file was transferred
+by that attempt. With the owner's authorized password file, SSH stdin then
+transferred the EEPROM into the persistent UBIFS overlay. Source, temporary,
+and installed file hashes matched; the installed file is mode 0600. After a
+controlled reboot, dmesg reports `loaded Nokia MT7663 factory EEPROM`, N9
+firmware loads via the `mt7663pr2h_rebb.bin` fallback, and channel 36 reports
+20.0 dBm. Both Wi-Fi interfaces are disabled in UCI, so no AP was tested.
+Do not publish the EEPROM or an image containing it.
+
+## 2026-12-05 — OpenWrt boots from NAND; counter helper repaired
+
+The owner selected image0 at `bootram>` and reset. The bootloader loaded the
+Nokia-wrapped OpenWrt image from `0x00080000`; UBI rootfs attached, squashfs
+and UBIFS overlay mounted, OpenWrt reached a shell, and LAN linked. The first
+boot exposed two helper bugs: `/rom` appears as `/dev/root` rather than
+`ubiN:rootfs`, and this image has no `od` applet. The helper skipped the
+counter reset. Both raw flag copies were saved at `(0,0,0,1,1)`.
+
+Fixed the source helper to check `/dev/root` plus a sysfs UBI rootfs volume
+and verify full flag readback with `cmp`. Installed the corrected helper in
+the live persistent overlay, ran it, and confirmed both flags at
+`(0,0,0,1,0)` with only the counter byte changed. A controlled second reboot
+again booted image0; at uptime 94 seconds the counter automatically returned
+to zero in both copies. The full first and second boot dmesg logs and selected
+UART evidence are under `analysis/`; the source fix is exported as patch 0008.
+The flashed squashfs still contains the old helper, so factory reset must
+wait until a rebuilt image containing this fix is installed and tested.
+
+An incremental build completed successfully. The rebuilt private flash TRX
+is 35,603,142 bytes, SHA-256
+`0b54661cc220d62ed8cef9755e346d5455bfdeaf8f7037916732e756ab1c925f`.
+Its HDR2/JAMCRC and UBI boundary checks passed; extracting the build's
+squashfs confirmed the corrected helper SHA-256
+`ccba33653ddde883794c511266d17fc4667d3ddbe4ea7f5ca192a975abfe493a`.
+The rebuilt image has not been flashed. The build log is
+`analysis/rebuild-boot-success-2026-12-05.log`.
+
+## 2026-12-05 — First OpenWrt image0 write verified; boot pending
+
+The owner wrote the staged 35,603,142-byte Nokia flash TRX to `tclinux`
+(image0) from the flash-profile RAM boot. `mtd verify` reported `Success` and
+matching MD5 `d3711989dc11d1524e33f27f1338d6d5`. Subsequent read-only SSH
+confirmed stock image1's full SHA-256 still matches its backup, both flag
+copies remain `(1,1,0,1,1)` and select image1, and no new NAND/ECC/remap
+error appeared. The router has not yet booted the new image0. Detailed
+transcript and the missing `od` utility workaround are recorded in
+`analysis/image0-first-write-2026-12-05.log`.
+
+## 2026-12-05 — Live flash-profile RAM recon after stock failover
+
+- Authorized SSH recon confirmed the expected 18-partition map: `mtd3` is
+  `tclinux` (image0), `mtd7` is `stock_fallback`, and `mtd13`/`mtd14` are the
+  two flag copies. `/rom` is not mounted, so this is still a RAM boot.
+- A full 35,651,584-byte image0 read was saved privately as
+  `analysis/image0-after-failover-2026-12-05.bin`. SHA-256
+  `b8ed3639fc0296ded26f740307c5629087e9b3860215e0cc163245d735c1e4f8`
+  matches `stock-backup/mtd2-image0.bin` exactly.
+- Both 262,144-byte flag reads were saved privately and are byte-identical;
+  SHA-256 `e9ea9195ac5caa5351c2391f5160938d65ee70d66cfcc6920500df31ffa05c88`.
+  Their first five words are `(commit=1, next_active=1, image0_valid=0,
+  image1_valid=1, boot_fail_num=1)`. The counter increased from stock's reset
+  value 0 during this new RAM boot, as expected.
+- Full `dmesg` was saved privately as
+  `analysis/flash-profile-ram-dmesg-after-failover-2026-12-05.log`. BBT/BMT
+  initialization passed with zero factory-bad and worn blocks. No NAND read,
+  ECC, or remap error appeared after the full image0 read. The `UBI error: no
+  valid UBI magic found inside mtd5` persists because image0 is still stock
+  format. No NAND write was initiated during SSH reconnaissance.
+
+## 2026-12-05 — Automatic stock image1 failover observed
+
+The owner-pasted UART boot shows the first stage moving from the previously
+read counter 8/image0 state to image1 at `0x02280000`, with counter 0. The
+second stage and stock Linux confirmed image1; stock mounted squashfs,
+reached `user>`, and later printed `reset boot_fail_num = 0 done`. Selected
+lines and stock baseline errors are in `analysis/stock-failover-2026-12-05.log`.
+The older `nokia-uart.log` is a different boot (counter 2). Manual switching,
+damaged-image recovery, OpenWrt NAND boot, and post-boot raw flag reread are
+still untested.
+
 This is the chronological record for the Nokia G-2425G-A OpenWrt port. The
-[README](README.md) contains the current status and commands for rebuilding
-and testing the RAM image. All OpenWrt boots recorded here used RAM; no
-OpenWrt image has been written to flash.
+[README](README.md) contains the current status and commands. OpenWrt now
+boots from image0 NAND; the first two persistent boots are recorded above.
+
+## 2026-12-05 — Live SSH reconnaissance found boot counter at eight
+
+- The owner authorized read-only SSH reconnaissance of the live flash-profile
+  RAM boot. The first SSH attempt with the existing `nokia-openwrt-ram` host
+  alias failed because this RAM boot generated a new ED25519 host key. A
+  separate `/tmp/nokia-ram-ssh-known-hosts-20261205` file was used for this
+  diagnostic connection; the existing known-hosts entry was not changed.
+- `/proc/mtd` still showed `flag` as `mtd13`, `flagback` as `mtd14`, and
+  `stock_fallback` as `mtd7`. The full `dmesg` was saved privately at
+  `analysis/flash-profile-ram-dmesg-2026-12-05.log`. No NAND ECC or read
+  error was found in the log. It did show `UBI error: no valid UBI magic found
+  inside mtd5` while image0 still contains stock firmware, four PHY LED
+  pinctrl setup failures, and missing Nokia MT7663 EEPROM file messages.
+  These are recorded separately from the successful BBT/BMT initialization.
+- Both current flag partitions were read into private, Git-ignored files
+  `analysis/flag-current-2026-12-05.bin` and
+  `analysis/flagback-current-2026-12-05.bin` (262,144 bytes each). They are
+  byte-identical, SHA-256
+  `f32bc0f39ec5e3ed0c07aea0cbd52e7ebb29c49609d015060c7f9e651af1c437`.
+  Their first five little-endian words are `(commit=0, next_active=0,
+  image0_valid=1, image1_valid=0, boot_fail_num=8)`. The original backup was
+  `(1, 1, 0, 1, 0)`. The stock first stage writes flags and increments the
+  counter on every boot, including RAM boots; therefore earlier wording that
+  RAM testing made no NAND writes applies only to OpenWrt commands, not to
+  the bootloader's own metadata updates.
+- Existing first-stage disassembly shows it increments the counter and, when
+  it exceeds eight, flips selected/valid slot and clears the counter. With
+  current `boot_fail_num=8`, the next uninterrupted boot is expected to
+  select stock image1. Its complete contents were just verified against the
+  saved backup. This is a prediction from code, not a live reboot result.
+  No reboot or `switchImage` was initiated during this reconnaissance.
+
+## 2026-12-05 — Next recovery gate planned
+
+- Re-read the full README and flash-layout notes after the fallback readback.
+  The next meaningful recovery milestone is a stock image0/image1 selection
+  trial while both slots still contain stock firmware. The bootloader's
+  `switchImage` command writes flag metadata; it has not been tested live.
+  Recorded preconditions, stop conditions, and the lack of a verified partial
+  flag-write restore path in `analysis/slot-recovery-plan.md`.
+- The full `dmesg` scan was subsequently completed by SSH; results are in
+  the newer reconnaissance entry above. No `switchImage` command has run.
 
 ## 2026-12-05 — Corrected factory BBT recognized on live RAM boot
 
