@@ -22,6 +22,32 @@ of the kernel and bootram, and the flash DTS markers. The helper is present in
 the staged root filesystem. These checks validate packaging, not hardware
 flash behavior; no image has been written to NAND or booted from flash.
 
+On 2026-12-05, the 250-entry BBT setting was added and the profile was rebuilt
+again. The current private TRX is 35,603,142 bytes with SHA-256
+`c17df15d9d28c5deea207eebfc8fdc99c22e2de34fcdff1a1d8e0f71d5f3c2f3`.
+The new flash-profile initramfs SHA-256 is
+`36573ee1c3fd773218786da9837402437a1985e0f7171d81379886746f54402b`.
+Offline checks confirmed the 250-entry property in both embedded device
+trees; the TRX passed header/JAMCRC validation, has UBI magic at `0x400000`,
+and has an exact copy of the stock bootram at `0x21e0000`. Neither image has
+been boot-tested at that point, and the TRX has not been written to NAND.
+
+The corrected flash-profile initramfs was subsequently RAM-booted on
+2026-12-05. The live driver reported BMT at block 2047 and BBT at block 1885,
+then `BBT & BMT found`. Its summary was 2048 total blocks, 1885 user blocks,
+zero factory-bad and worn blocks, and 163 reserve blocks. `/proc/mtd` showed
+the expected image0 kernel, UBI, reserved bootram, stock fallback, and flag
+partitions. No `/rom` mount appeared in `/proc/mounts`, and the delayed helper
+printed `skipping boot counter reset: persistent UBI root not mounted` on UART.
+The 250-entry setting therefore fixes the observed BBT initialization failure.
+This is a RAM boot
+check; image0 reads, NAND writes, and flash boot remain unvalidated. The owner
+subsequently read all 272 eraseblocks of `/dev/mtd7` (`stock_fallback`), and
+the SHA-256 exactly matched the saved stock image1 backup:
+`b8ed3639fc0296ded26f740307c5629087e9b3860215e0cc163245d735c1e4f8`.
+This verifies fallback partition read integrity under the current flash
+profile. The bootloader fallback procedure is still untested.
+
 ## Evidence from this unit
 
 The stock `/proc/mtd` backup and read-only `/dev/mtd0` reads from the RAM boot
@@ -71,7 +97,7 @@ The flash profile now includes `flag` and `flagback` MTD partitions and a
 Nokia-only startup helper that follows this behavior and verifies each write.
 It refuses to run unless `/proc/mounts` shows the persistent `ubiN:rootfs`
 volume mounted as squashfs on `/rom`; this prevents a RAM initramfs boot from
-changing the NAND flags. This replacement still needs a build and hardware
+changing the NAND flags. The helper has been built but still needs hardware
 validation of the persistent root mount and flag writes.
 
 ## 2026-12-02 — Flash-profile initramfs BMT finding
@@ -100,6 +126,24 @@ the driver warns that rebuilding the factory BBT can cause data loss. Next
 session: inspect the stock reserve blocks and bootloader BBT format read-only,
 compare it with the driver's parser/table-size settings, and choose a
 non-destructive way to initialize BMT support before any NAND write.
+
+## 2026-12-05 — Factory BBT format identified read-only
+
+The normal RAM profile's read-only `all_flash` view was used to copy physical
+blocks 1885–2047 (163 eraseblocks, 21,364,736 bytes) into the ignored private
+file `analysis/nand-reserve-2026-12-05.bin`. The file's SHA-256 is
+`fc902b26a56ffbde3cf55e6e21df242a0971540095156f96f62daba0e7be5f7c`.
+Block 1885 begins with `RAWB`; block 2047 begins with `BMT`.
+
+The `RAWB` header is version 1 with zero entries and stored checksum 1. The
+driver's checksum is version + entry count + all table bytes. With 250
+entries, all table bytes are zero and the computed checksum is 1. With the
+driver's default 1000 entries, the computed checksum is 54821 because bytes
+beyond the 250-entry table are `0xff`. The flash DTS now requests
+`econet,bbt-table-size = <250>`. This explains the prior parser failure. The
+corrected profile has been built and checked offline but has not yet been
+boot-tested. Keep factory-BBT
+reconstruction disabled.
 
 The first stage reads bootram, kernel, and rootfs lengths from header offsets
 `0x9c`, `0x50`, and `0x54`. It locates bootram at
@@ -140,9 +184,10 @@ the stock bootram. Keep it out of public releases. Keep the original
 1. The current candidate's header, CRC, UBI/bootram offsets, stock bootram,
    and embedded Nokia flash DTS have passed local checks. Keep this TRX local
    because it contains the stock bootram.
-2. RAM-boot the flash-profile initramfs and inspect `/proc/mtd` plus the BMT
-   logs. The DTS asserts the stock 163-block BMT reserve; current RAM boots
-   did not enable BMT.
+2. The rebuilt flash-profile initramfs has now RAM-booted and recognized both
+   factory tables. The delayed helper skipped NAND flag writes as intended.
+   The full stock fallback read matches its backup. Next verify image0 read
+   integrity and design a testable recovery path before a first flash trial.
 3. Confirm the flash boot mounts `ubiN:rootfs` on `/rom`, then test counter
    reset and image0 selection/recovery using stock image1 and the backed-up
    bootloader. The helper's NAND flag writes have not been run on hardware.

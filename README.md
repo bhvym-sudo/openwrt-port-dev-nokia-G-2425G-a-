@@ -1,20 +1,24 @@
 # Nokia G-2425G-A OpenWrt port
 
 OpenWrt boots from RAM on this Nokia ONT. The stock firmware and flash remain
-intact. A separate persistent flash candidate has been built once, but that
-image predates the new boot-success counter helper and must be rebuilt. No
-OpenWrt image has been written to flash. The tested RAM image retains a
-read-only all-flash MTD view.
+intact. A separate persistent flash candidate has been rebuilt with the
+boot-success counter helper and the stock 250-entry BBT setting, but neither
+change has been validated by a flash boot. No OpenWrt image has been written
+to flash. The normal recovery RAM profile retains a read-only all-flash MTD
+view; the separate flash-profile RAM image exposes the candidate partitions.
 
 For the chronological work log, see [PROGRESS.md](PROGRESS.md). Hardware
 inventory and bootloader notes are under [analysis](analysis/).
+
+The future upstream submission and release checklist is in
+[OPENWRT-RELEASE-HANDOFF.md](OPENWRT-RELEASE-HANDOFF.md).
 
 ## Current status
 
 | Function | Result |
 | --- | --- |
 | RAM boot and console | Works at 115200 8N1; four MIPS CPUs and 256 MiB RAM detected |
-| NAND | 256 MiB Micron SPI NAND detected; read-only RI partition probes at `0x06e40000`, full Nokia partition layout still needs validation |
+| NAND | 256 MiB Micron SPI NAND detected; corrected flash-profile RAM boot finds the factory BBT and BMT; complete stock fallback partition matches its SHA-256 backup; image0 reads and writes remain untested |
 | Wired LAN | DSA switch and LAN bridge work; lan4 has a 1 Gbps link; lan1–lan3 need physical tests |
 | LAN DHCP and SSH | Computer received 192.168.1.123/24 and logged in as root over wired SSH |
 | 2.4 GHz radio | MT7603 WPA2 AP works; phone received DHCP and replied to 3/3 router pings |
@@ -26,7 +30,7 @@ inventory and bootloader notes are under [analysis](analysis/).
 | Board LEDs | `mt76-phy0` visibly controls 2.4 GHz. Stock driver decoding and live tests confirmed Power green GPIO8 and Power red GPIO28; other candidates need individual label/polarity checks before adding `gpio-leds` nodes |
 | Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
 | GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
-| Persistent flash | Candidate passes local format checks and exposes the mapped partitions in RAM; BMT then reports missing BBT and gives up. Treat NAND writes as unsafe until the stock BBT format is understood |
+| Persistent flash | Corrected flash-profile image has passed RAM boot BBT/BMT initialization, boot-counter skip, and fallback readback; persistent boot, recovery, and upgrade remain untested. Do not write NAND yet |
 
 ## Persistent flash work
 
@@ -34,6 +38,11 @@ The [flash layout and validation notes](analysis/flash-layout.md) explain the
 separate Nokia flash profile and what must pass before any NAND write. It
 preserves stock image1 as a recovery slot. The existing RAM profile and its
 upload commands below remain the tested way to boot OpenWrt today.
+
+The complete stock fallback partition was read through the corrected flash
+profile and matched the saved stock image1 SHA-256. This confirms the recovery
+slot's contents are still intact; it does not prove the bootloader will select
+that slot after a failed flash boot.
 
 ## Progress dashboard
 
@@ -207,9 +216,10 @@ iw dev
    board's LED output pins separately; the button
    labeled LED is an input and does not identify an LED GPIO. Do not bind the
    untested Reset control yet.
-4. Find the 2.4 GHz radio calibration path. Rebuild the Nokia flash profile
-   with the new boot-counter reset helper, then verify the image and helper
-   behavior in a safe test before writing image0. See
+4. Find the 2.4 GHz radio calibration path. The corrected Nokia flash profile
+   now RAM-boots with BBT/BMT initialized and the stock fallback readback
+   verified. Check image0 read integrity and design/test the recovery and
+   persistent boot procedure before writing image0. See
    [flash layout](analysis/flash-layout.md).
 5. Add and test LuCI/uhttpd after setting a root password. Add FTP only if
    needed; GPON requires separate driver and hardware investigation because

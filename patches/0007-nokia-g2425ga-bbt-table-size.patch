@@ -1,0 +1,12 @@
+diff --git a/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts b/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
+index 65e008ba7..a6785da84 100644
+--- a/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
++++ b/target/linux/econet/dts/en7528_nokia_g2425ga_flash.dts
+@@ -10,6 +10,7 @@
+ &nand {
+ 	econet,bmt;
+ 	econet,assert-reserve-size = <163>;
++	econet,bbt-table-size = <250>;
+ 
+ 	partitions {
+ 		/delete-node/ partition@0;

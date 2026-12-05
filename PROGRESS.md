@@ -5,6 +5,80 @@ This is the chronological record for the Nokia G-2425G-A OpenWrt port. The
 and testing the RAM image. All OpenWrt boots recorded here used RAM; no
 OpenWrt image has been written to flash.
 
+## 2026-12-05 — Corrected factory BBT recognized on live RAM boot
+
+- The owner RAM-booted the corrected flash-profile initramfs and supplied
+  read-only `dmesg`, `/proc/mtd`, and `/proc/mounts` checks. The NAND driver
+  reported `found BMT in block 2047`, `found BBT in block 1885`, and
+  `BBT & BMT found`. It reported 2048 total blocks, 1885 user blocks,
+  zero factory-bad blocks, zero worn blocks, and 163 reserve blocks
+  (`235 MiB usable space`). This confirms that the 250-entry BBT setting
+  resolves the previous live initialization failure.
+- Remap was enabled for the image0 kernel, reserved bootram, flag, and
+  flagback ranges. `/proc/mtd` exposed `tclinux` (0x02200000 bytes), its
+  0x00400000-byte kernel subpartition, `ubi` (0x01de0000 bytes),
+  `nokia_bootram` (0x00020000 bytes), `stock_fallback` (0x02200000 bytes),
+  and the other expected stock partitions. Device numbering is dynamic:
+  `ri` appeared as `mtd1` and `ubi` as `mtd5` in this boot.
+- `cat /proc/mounts | grep ' /rom '` returned no line, consistent with a
+  RAM root. After the delayed check, the UART console printed
+  `[nokia-g2425ga] skipping boot counter reset: persistent UBI root not mounted`.
+  This confirms the helper took its RAM-boot no-write path. No NAND write was
+  requested or reported. Image0 read integrity, persistent boot,
+  successful-boot counter handling, and recovery still need validation
+  before flashing.
+- The owner then read all 272 eraseblocks (35,651,584 bytes) of
+  `/dev/mtd7`, labeled `stock_fallback`. `dd` returned `272+0` records and
+  SHA-256 `b8ed3639fc0296ded26f740307c5629087e9b3860215e0cc163245d735c1e4f8`,
+  exactly matching the existing `stock-backup/mtd3-linux.bin` image1 backup.
+  The supplied `dmesg | tail -20` showed normal LAN link messages and no
+  NAND error in those final lines; it was not a full error-log scan. This
+  verifies the current flash profile can read the entire stock fallback
+  partition without a byte difference. Image0, persistent writes, and the
+  recovery switch remain untested.
+
+## 2026-12-05 — Upstream release research and handoff
+
+- Reviewed OpenWrt's current GitHub contribution guide, new-device review
+  rules, patch workflow, supported-device guidance, and project rules.
+  Recorded the path to a signed-off source submission, the outstanding
+  hardware evidence, private-artifact blockers, and the lack of an identified
+  contributor certificate in `OPENWRT-RELEASE-HANDOFF.md`.
+- Added the handoff link to `README.md`. This is documentation only; the
+  corrected BBT image transfer/boot outcome is still pending and no NAND
+  write has been made.
+
+## 2026-12-05 — Stock BBT found; 250-entry format identified
+
+- The normal read-only RAM profile booted again. `/proc/mtd` shows only
+  `all_flash` and `ri`; the user's 163-block read from the end of `all_flash`
+  was 21,364,736 bytes and is kept private at
+  `analysis/nand-reserve-2026-12-05.bin` (SHA-256
+  `fc902b26a56ffbde3cf55e6e21df242a0971540095156f96f62daba0e7be5f7c`).
+- Offline inspection found a `RAWB` factory BBT at physical block 1885
+  (`0x0eba0000`) and a `BMT` header at block 2047 (`0x0ffe0000`). The BBT
+  header reports version 1, zero factory-bad entries, and checksum 1. The
+  250-entry checksum calculation returns 1; the driver's default 1000-entry
+  calculation returns 54821 because the unused space is `0xff`. This explains
+  why the previous flash-profile RAM boot rejected the present BBT.
+- Added `econet,bbt-table-size = <250>` to the flash-only DTS. This is a
+  source fix; it must be built and RAM-tested. Do not write NAND until BMT
+  initialization, partition reads, and the recovery path are validated.
+- The first local `make -j2` rebuild stopped at `package/base-files`. A
+  targeted verbose retry identified the environment error:
+  `fakeroot daemon: socket (Operation not permitted)`. This is a build-sandbox
+  restriction, not a source compile error. Retrying outside that sandbox
+  completed through `package/index json_overview_image_info checksum`; no
+  router operation was involved.
+- The rebuilt flash-profile initramfs SHA-256 is
+  `36573ee1c3fd773218786da9837402437a1985e0f7171d81379886746f54402b`.
+  The rebuilt private TRX SHA-256 is
+  `c17df15d9d28c5deea207eebfc8fdc99c22e2de34fcdff1a1d8e0f71d5f3c2f3`.
+  Offline inspection confirmed both embedded device trees contain the
+  250-entry property. These are build checks only; neither new image has been
+  booted or written to NAND. The source change is exported as
+  `patches/0007-nokia-g2425ga-bbt-table-size.patch`.
+
 ## 2026-12-02 — Flash-profile RAM test exposed BBT initialization issue
 
 - Booted the flash-profile initramfs from RAM. `/proc/mtd` shows image0 at
