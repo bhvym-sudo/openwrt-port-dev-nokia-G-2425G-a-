@@ -1,5 +1,187 @@
 # Development log
 
+## 2026-12-06 — RAM boot auto-attaches image0 UBI
+
+The candidate image uploaded to router `/tmp` has the expected SHA-256
+`b1776227b2d86653d5905e2647142a739a4493e5aea401598c04ca2ae97e7b70`; the
+flash map identifies `mtd3` as the 34 MiB image0 `tclinux` partition. The
+owner-pasted boot log confirms UBI auto-attached child partition `mtd5` as
+`ubi0` and created `ubiblock0_0` for volume `rootfs`. Authorized read-only SSH
+recon confirmed `ubi0/mtd_num` is `5`, volumes `rootfs` and `rootfs_data` are
+present, and neither is mounted: the current root is tmpfs. No flash write has
+been made for this candidate. Before writing the parent `tclinux` partition,
+remove the unused ubiblock, detach `ubi0`, and verify detachment; this sequence
+is not yet hardware-validated. The detailed evidence and recovery-tool impact
+are in `researches/recovery-firmware.md`.
+
+## 2026-12-06 — Expanded image0 TRX written and verified
+
+The owner staged the 35,603,142-byte image0 TRX in RAM. Its SHA-256 matched
+`b1776227b2d86653d5905e2647142a739a4493e5aea401598c04ca2ae97e7b70`, and
+`mtd3` was confirmed as the 34 MiB `tclinux` partition. The owner then wrote
+the image to `tclinux`; `mtd verify` returned matching MD5
+`c6dfcb6dacf8d158dccd866e21fe3246` for the partition and source file and
+reported `Success`. The `Ctrl-C` shown afterward was issued after verification
+completed. First boot and package checks are recorded in the following entry.
+
+## 2026-12-06 — Expanded image0 first boot and package check
+
+The router rebooted into the expanded image0 build. `/etc/openwrt_release`
+reports the expected Econet EN7528 target, and `/overlay` is mounted from
+`/dev/ubi0_1` as UBIFS. The first boot created a new `rootfs_data` filesystem;
+the prior overlay's settings and privately installed MT7663 EEPROM therefore
+did not carry into this image. Read-only SSH checks confirmed `aircrack-ng`,
+`aireplay-ng`, `tcpdump`, `iperf3`, `ethtool`, `lsusb`, and `iw` are present;
+APK reports the expected `aircrack-ng`, `tcpdump-mini`, `iperf3`, `ethtool`,
+and `usbutils` packages installed.
+
+The MT7663 driver initially did not find the Nokia EEPROM file and reported
+`mt7663pr2h.bin` missing, then switched to `mt7663pr2h_rebb.bin`; it proceeded
+to report N9 firmware `7663mp1827`. The fallback firmware loads. Restored the
+private 1,536-byte EEPROM to
+`/lib/firmware/mediatek/nokia-g2425ga-mt7663-eeprom.bin` with mode 0600;
+router-side SHA-256 matches the private source
+`eb4f9b61033f0667e8c380f2c8ce23f1185a1c7ab939073c29769d8c988514a1`. The
+first copy attempt used BusyBox `install`, which is unavailable; copying and
+`chmod` succeeded. After reboot, dmesg confirmed `loaded Nokia MT7663 factory
+EEPROM`, and `iw phy phy1 info` reports a 20 dBm maximum for channel 36 (and
+other listed 5 GHz channels), resolving the previous 3 dBm limit. This is the
+PHY's advertised power limit; actual transmission has not been measured. Both
+default AP interface sections remain disabled with open encryption; `iw dev`
+showed no active wireless interfaces before the reboot. Secure AP setup and
+radio traffic tests remain pending. No NAND errors or bad/worn blocks were
+reported.
+
+## 2026-12-06 — Built smaller dedicated RAM recovery initramfs
+
+The separate `nokia_g2425ga_flash_recovery` profile now builds a 6,851,979-byte
+UART initramfs at
+`openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash_recovery-initramfs-kernel.bin`.
+SHA-256 is
+`e8a3b0f958ea4aa5a017db60e11cdb023c2254d43d7b9365b2dc1d857079fe0c`.
+The sender uses 1-KiB XMODEM blocks: 6,692 for this image versus 10,127 for
+the existing 10,369,163-byte recovery image, saving 3,517,184 bytes and 3,435
+blocks (33.9%). The recovery root has wired networking/Dropbear, `mtd`,
+`nand-utils`, and `ubi-utils`; it excludes Aircrack-ng, `iw`, Wi-Fi drivers,
+radio firmware, and the capture/diagnostics package set. The current tested
+UART image was left intact. The persistent image0 TRX was not rewritten.
+
+Build correction/error log: the first dedicated profile still used OpenWrt's
+shared initramfs and generated a byte-identical 10.37-MB image. Enabling
+per-device rootfs after an incomplete configuration attempt produced a larger
+image and left the prior manifest stale. A subsequent manually edited,
+out-of-sync config caused `make -j2` to fail at `package/install` without a
+specific underlying error in the captured output. The build was corrected
+using a clean config stub with `TARGET_MULTI_PROFILE` and
+`TARGET_PER_DEVICE_ROOTFS` set before `make defconfig`; the recovery profile
+was selected and Wi-Fi defaults were removed. Defconfig also printed existing
+recursive Kconfig dependency errors from unrelated Qt5/Qt6 packages. The final
+build completed; the recovery manifest was regenerated from the resulting
+root's APK installed database because the old output manifest had not been
+refreshed automatically.
+
+The exact recovery config is saved at
+`analysis/nokia-g2425ga-recovery.config`; the feature-build `.config` was
+restored afterward. The target profile remains in source. The 6.85-MB image
+still needs a RAM boot, wired SSH, read-only NAND/UBI inspection, and recovery
+tool checks. Do not use it for a NAND write yet. A key safety issue remains:
+the flash profile exposes image0's UBI partition, and a RAM-booted kernel may
+attach it once it contains a valid OpenWrt image. The updater must inspect UBI
+mounts and attachments and refuse to write until a safe release procedure is
+tested. Full requirements and validation stages are in
+`researches/recovery-firmware.md`.
+
+## 2026-12-05 — Scope returned to updating persistent image0
+
+The owner chose to keep OpenWrt in image0 and use UART RAM boot for firmware
+updates. The in-system image1 write attempt was rejected because the running
+image0 device tree exposes image1 as read-only; `mtd -f` cannot override that
+kernel flag. The command failed before writing, so NAND was unchanged. Removed
+the temporary image1 target/DTS and its generated artifacts, and deleted the
+staged image1 TRX from router `/tmp`. The earlier image0 TRX with aircrack-ng
+had SHA-256 `0478f35b50df009bf7cbf42d294a9ab8b41273534db71f5782438da7f307f012`.
+
+Build note: two parallel full-build attempts stopped at `target/linux`; a
+serial `target/linux/compile V=s` completed. A subsequent verbose install was
+interrupted at the owner's request to abandon image1 work. The image0 image
+was subsequently rebuilt with the expanded diagnostics package set below.
+
+## 2026-12-05 — Added capture and diagnostics tools to image0
+
+Added `tcpdump-mini`, `iperf3`, `ethtool`, and `usbutils` alongside the
+existing `aircrack-ng`, `iw`, and USB storage support. The expanded root
+SquashFS is 7,660,754 bytes; the TRX remains within the 34 MiB slot at
+35,603,142 bytes. The manifest confirms all five tools. The image is
+`openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash-squashfs-tclinux.trx`,
+SHA-256 `b1776227b2d86653d5905e2647142a739a4493e5aea401598c04ca2ae97e7b70`.
+Build and image-size checks completed; it has not been flashed or tested on
+the router.
+
+## 2026-12-05 — Proposed alternating OpenWrt image-slot workflow
+
+The owner proposed keeping the tested OpenWrt installation in image0, installing
+an image1-compatible OpenWrt build into the other slot, then switching to
+image1 for testing. If image1 fails, the working image0 can serve as the
+bootloader's alternate slot; UART and RAM boot remain recovery paths. This is a
+proposed workflow, not yet validated as an OpenWrt-to-OpenWrt rollback test.
+
+The current flash profile cannot simply be written into image1: its DTS fixes
+`tclinux`, kernel, and UBI offsets to image0 (starting at `0x00080000`), and
+exposes image1 at `0x02280000` as read-only `stock_fallback`. A dedicated
+image1 DTS/profile must shift the slot-local partitions to image1 and be
+checked against the bootloader's image1 load path before writing. Keep the
+known-good image0 build and stock backups until that profile boots and rollback
+has been tested. No image1 write or slot switch was performed for this method.
+
+## 2026-12-05 — Added and built the image1 firmware target
+
+Added permanent `nokia_g2425ga_image1` image target and DTS. It maps image0 as
+read-only `stock_fallback`; image1 kernel is at `0x02280000`, UBI at
+`0x02680000`, and reserved bootram at `0x04460000`. Both Nokia targets inherit
+the same package set, including `aircrack-ng`. Full `make -j2` completed with
+exit status 0. The image1 TRX is
+`openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_image1-squashfs-tclinux.trx`
+(35,603,142 bytes; SHA-256
+`ecafeed150eb88cc63df18bdd265ff02f7e6a6a3ba0024f48827deb8e9176334`). Offline
+checks passed for HDR2/JAMCRC, component lengths, UBI magic at the 4 MiB
+boundary, image1 DTS markers/offsets, and the copied stock bootram. `dtc`
+reported the duplicate unit-address warning for the outer slot and its nested
+kernel partition, following the existing Econet partition-node convention.
+`make defconfig` also printed existing recursive-dependency errors in unrelated
+Qt5/Qt6 feed options, but returned success and retained the Nokia flash profile
+and `CONFIG_PACKAGE_aircrack-ng=y`. This artifact has not been RAM-booted,
+written to NAND, or tested for image1-to-image0 fallback.
+
+## 2026-12-05 — Added aireplay-ng to the Nokia image package set
+
+Selected OpenWrt's `aircrack-ng` 1.7 package in the G-2425G-A image definition
+and build configuration. Its successful target build stages
+`/usr/sbin/aireplay-ng`; APK output is
+`openwrt/bin/packages/mipsel_24kc/packages/aircrack-ng-1.7-r1.apk` (383 KiB).
+The full build then completed successfully for the selected flash profile. Its
+manifest lists `aircrack-ng - 1.7-r1`; image artifact is
+`openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash-squashfs-tclinux.trx`
+(34 MiB, SHA-256 `0478f35b50df009bf7cbf42d294a9ab8b41273534db71f5782438da7f307f012`).
+The current router was not changed, the image was not flashed, and no frame
+injection was run.
+
+## 2026-12-05 — Passive monitor captures verified on both radios
+
+The live NAND boot has both APs enabled on channel 1 (2.4 GHz) and channel
+36 (5 GHz). A temporary `mon5g` interface came up alongside the 5 GHz AP
+and was removed cleanly. The router had no `tcpdump` or default route, so
+locally built `libpcap1` and `tcpdump-mini` APKs were transferred over SSH
+and installed. `apk` warned that online indexes were unreachable but
+installed both local packages. The first 5 GHz capture filtered to the
+router's own transmitter saw zero frames in 15 seconds; the unfiltered retry
+captured 10 radiotap/802.11 frames with zero kernel drops. A temporary
+`mon2g` captured 10 frames with zero kernel drops, including the router's
+own beacon. `stat` was unavailable in the router shell during the first
+attempt; later checks used `wc -c`. Both monitor interfaces were removed,
+both APs remained up, and the OpenWrt build `.config` was restored. Private
+sample captures are `analysis/mon5g-sample-2026-12-05.pcap` and
+`analysis/mon2g-sample-2026-12-05.pcap`; they are Git-ignored.
+
 ## 2026-12-05 — Both Wi-Fi APs enabled and password corrected
 
 The owner enabled 2.4 GHz and 5 GHz WPA2 APs with UCI. Pasting the command

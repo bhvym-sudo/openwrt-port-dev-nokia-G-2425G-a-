@@ -16,6 +16,7 @@
 /analysis/*.bin
 /analysis/*.elf
 /analysis/*.log
+/analysis/*.pcap
 __pycache__/
 *.pyc
 

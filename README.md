@@ -27,14 +27,14 @@ The future upstream submission and release checklist is in
 | LAN DHCP and SSH | Computer received 192.168.1.123/24 and logged in as root over wired SSH |
 | 2.4 GHz radio | MT7603 WPA2 AP works; phone received DHCP and replied to 3/3 router pings |
 | 5 GHz radio | MT7663 WPA2 AP connects and gives DHCP; live factory EEPROM load raised reported AP power from 3 to 20 dBm; phone reported five bars at the prior one-bar location |
-| 5 GHz monitor | `mon0` can be created and brought up alongside the AP; packet capture remains to test, and independent channel change returned `Resource busy` while the AP was active |
+| Wi-Fi monitor | Passive capture worked on both radios: 10 frames each, zero kernel drops; independent channel change returned `Resource busy` while an AP was active |
 | Factory MACs | RI-backed wired and both radio MACs verified: LAN `ac:37:28:6f:1a:b0`, 2.4 GHz `...:b9`, 5 GHz `...:bd` |
 | USB | PNY 8 GB FAT32 drive enumerates as `/dev/sda1` and mounts read-only; file listing works |
 | Buttons | UART testing corrected the physical mapping: WLAN GPIO32, WPS GPIO30, LED GPIO34. DTS and handler labels now match; corrected image still needs build/test. Reset remains untested |
 | Board LEDs | `mt76-phy0` visibly controls 2.4 GHz. Stock driver decoding and live tests confirmed Power green GPIO8 and Power red GPIO28; other candidates need individual label/polarity checks before adding `gpio-leds` nodes |
 | Web UI and FTP | Neither uhttpd/LuCI nor an FTP server is present in the RAM image; the source feeds include LuCI and vsftpd |
 | GPON | Stock firmware exposes `gpon0` and loads proprietary `xpon` drivers; GPON has no OpenWrt support or test yet |
-| Persistent flash | OpenWrt image0 boots from NAND and retains UBI overlay across reboot. Corrected overlay helper automatically clears the boot counter; stock image1 remains intact. A fixed squashfs image is rebuilt offline but not flashed. Damaged-slot recovery and upgrade remain to test |
+| Persistent flash | Expanded image0 boots from NAND and mounts its UBIFS overlay; aircrack-ng, aireplay-ng, tcpdump, iperf3, ethtool, and lsusb are present. Stock image1 remains intact. Private MT7663 EEPROM was restored; `iw phy` now reports 20 dBm max on channel 36. APs remain disabled and traffic testing is pending |
 
 ## Persistent flash work
 
@@ -44,6 +44,15 @@ preserves stock image1 as a recovery slot. The existing RAM profile and its
 upload commands below remain the tested way to boot OpenWrt today.
 The next controlled recovery check is outlined in
 [slot-recovery-plan.md](analysis/slot-recovery-plan.md).
+
+The separate 6.85 MB UART recovery initramfs is built at
+`openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash_recovery-initramfs-kernel.bin`.
+It is about 34% smaller than the existing tested UART image and retains wired
+SSH plus NAND/UBI tools. It has not yet been RAM-boot-tested. Keep using the
+existing recovery image until the smaller one passes that test. A guarded
+image0 updater is still future work; its preflight must resolve the risk of
+image0 UBI being attached during RAM boot. See
+[recovery research](researches/recovery-firmware.md).
 
 The complete stock fallback partition was read through the corrected flash
 profile and matched the saved stock image1 SHA-256. This confirms the recovery
@@ -79,7 +88,8 @@ need retesting with this new image.
 
 The OpenWrt checkout and selected Nokia profile are in [openwrt](openwrt/).
 The Nokia profile selects the MT7603 and MT7615e drivers, MT7663 AP firmware,
-USB storage and FAT/ext4 support, `block-mount`, and `iw` for the next image.
+USB storage and FAT/ext4 support, `block-mount`, `iw`, `aircrack-ng`,
+`tcpdump-mini`, `iperf3`, `ethtool`, and `usbutils`.
 The Nokia source changes are also exported as standalone patches in
 [patches](patches/) because `openwrt/` is a separate Git checkout excluded
 from this repository. Run the build yourself from a computer terminal:
@@ -133,6 +143,26 @@ address, connect from the wired computer with:
 ~~~sh
 ssh -o HostKeyAlias=nokia-openwrt-ram -o CheckHostIP=no root@192.168.1.1
 ~~~
+
+## Smaller recovery image
+
+The dedicated recovery image is 6,851,979 bytes (6,692 XMODEM blocks) and
+keeps wired SSH plus NAND/UBI tools. It is built, but still needs a RAM-boot
+test. Use the tested flash-profile RAM image
+`openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash-initramfs-kernel.bin`
+until that test passes. To send the new image from the project directory once
+ready:
+
+~~~sh
+python3 analysis/send-xmodem.py \
+  openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash_recovery-initramfs-kernel.bin \
+  0x80020000 --port /dev/ttyUSB0
+~~~
+
+At `bootram>` run `jump 80020000` after the XMODEM transfer is acknowledged.
+This is a RAM boot test only; do not write NAND until the recovery image's
+network, partition map, and UBI behavior have been checked. The recovery build
+configuration is saved in `analysis/nokia-g2425ga-recovery.config`.
 
 ## Test the recovered 5 GHz calibration
 
