@@ -6,8 +6,8 @@ fallback. The stock first-stage bootloader
 updates its boot flags and failure counter on every boot. The candidate
 includes the stock 250-entry BBT setting. A boot-success helper bug found on
 the first NAND boot was fixed in source and the live persistent overlay; the
-flashed squashfs still has the old helper. A fixed image was rebuilt offline
-but has not been flashed. The normal recovery RAM profile retains a
+beta 2 TRX containing the fix has now been written and verified in image0,
+but has not yet been booted. The normal recovery RAM profile retains a
 read-only all-flash MTD view; the separate flash-profile RAM image exposes the
 candidate partitions.
 
@@ -48,10 +48,11 @@ The next controlled recovery check is outlined in
 The separate 6.85 MB UART recovery initramfs is built at
 `openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash_recovery-initramfs-kernel.bin`.
 It is about 34% smaller than the existing tested UART image and retains wired
-SSH plus NAND/UBI tools. It has not yet been RAM-boot-tested. Keep using the
-existing recovery image until the smaller one passes that test. A guarded
-image0 updater is still future work; its preflight must resolve the risk of
-image0 UBI being attached during RAM boot. See
+SSH plus NAND/UBI tools. It booted on 2026-12-07 and was used to update
+image0 after removing `ubiblock0_0` and detaching `ubi0`. The written TRX
+passed `mtd verify`; its first NAND boot remains untested. The exact owner-run
+procedure and stop conditions are in [FLASHING-BETA2.md](FLASHING-BETA2.md).
+A guarded updater script remains future work. See
 [recovery research](researches/recovery-firmware.md).
 
 The complete stock fallback partition was read through the corrected flash
@@ -168,11 +169,8 @@ ssh -o HostKeyAlias=nokia-openwrt-ram -o CheckHostIP=no root@192.168.1.1
 ## Smaller recovery image
 
 The dedicated recovery image is 6,851,979 bytes (6,692 XMODEM blocks) and
-keeps wired SSH plus NAND/UBI tools. It is built, but still needs a RAM-boot
-test. Use the tested flash-profile RAM image
-`openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga_flash-initramfs-kernel.bin`
-until that test passes. To send the new image from the project directory once
-ready:
+keeps wired SSH plus NAND/UBI tools. It was RAM-booted and used for the beta 2
+image0 write and verification. To send it from the project directory:
 
 ~~~sh
 python3 analysis/send-xmodem.py \
@@ -181,9 +179,10 @@ python3 analysis/send-xmodem.py \
 ~~~
 
 At `bootram>` run `jump 80020000` after the XMODEM transfer is acknowledged.
-This is a RAM boot test only; do not write NAND until the recovery image's
-network, partition map, and UBI behavior have been checked. The recovery build
-configuration is saved in `analysis/nokia-g2425ga-recovery.config`.
+The recovery build configuration is saved in
+`analysis/nokia-g2425ga-recovery.config`. Follow the verified preflight and
+UBI detach sequence in [FLASHING-BETA2.md](FLASHING-BETA2.md) before any
+image0 write.
 
 ## Test the recovered 5 GHz calibration
 

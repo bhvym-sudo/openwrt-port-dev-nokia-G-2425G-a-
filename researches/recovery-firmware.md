@@ -49,8 +49,11 @@ On 2026-12-06, RAM boot auto-attached `mtd5` as `ubi0`, discovered the `rootfs`
 and `rootfs_data` volumes, and created `ubiblock0_0`. Read-only SSH recon showed
 only tmpfs/proc/sysfs mounts, with no UBIFS volume mounted. The updater must
 remove the ubiblock and cleanly detach UBI before writing the parent `tclinux`
-partition, then confirm the detach succeeded. This detach/write path has not
-yet been validated on this boot and is the first engineering gate.
+partition, then confirm the detach succeeded. On 2026-12-07, the minimal
+recovery image booted, `ubiblock --remove /dev/ubi0_0` and
+`ubidetach -d 0 /dev/ubi_ctrl` succeeded, and the image0 write passed `mtd
+verify`. See [FLASHING-BETA2.md](../FLASHING-BETA2.md). The owner did not
+provide a post-detach path listing; first persistent boot is pending.
 
 ## Development and validation plan
 
@@ -67,26 +70,28 @@ yet been validated on this boot and is the first engineering gate.
    root contains wired networking/Dropbear, `mtd`, NAND/UBI utilities, and no
    Aircrack-ng, `iw`, radio drivers, packet-capture tools, or radio firmware.
 4. Measure the new image and compare its XMODEM block count with the current
-   image. **Built, not yet boot-tested:** the new image is 6,851,979 bytes
+   image. **Built and RAM-booted:** the new image is 6,851,979 bytes
    (6,692 1-KiB XMODEM blocks), SHA-256
    `e8a3b0f958ea4aa5a017db60e11cdb023c2254d43d7b9365b2dc1d857079fe0c`.
    The existing tested UART image is 10,369,163 bytes (10,127 blocks), so the
    new artifact cuts the transfer by 3,517,184 bytes / 3,435 blocks (33.9%).
-   Next, RAM boot this artifact and test LAN/SSH and read-only diagnostics.
-5. Test updater preflight against the real image0 UBI attachment. It must
-   refuse the write until a safe detach procedure has been demonstrated.
+   The 2026-12-07 trial confirmed UART boot, partition map, BBT/BMT, wired
+   SSH transfer, checksum, and flash tools.
+5. Test updater preflight against the real image0 UBI attachment. The manual
+   remove/detach sequence succeeded; encode the same checks in a guarded
+   updater before automating another write.
 6. Validate a complete update cycle with a known image, exact partition
-   boundaries, successful readback verification, and reboot into image0.
+   boundaries, successful readback verification, and reboot into image0. The
+   write and verification passed; first persistent boot is pending.
 7. Keep the recovery image and UART instructions versioned alongside each
    release. Publish the generic recovery tool separately from device-specific
    boot images; a bootable image still requires board-specific support.
 
 ## Status
 
-The dedicated recovery profile and image are built. The existing tested
-10.37-MB UART image remains the fallback until the 6.85-MB artifact passes a
-RAM boot test. No updater script exists yet, and no write should be attempted
-from the new image until the UBI-attachment gate is resolved.
+The dedicated recovery profile and image are built and RAM-booted. It was
+used for a verified image0 update on 2026-12-07. No guarded updater script
+exists yet, and the beta 2 image has not completed its first persistent boot.
 
 Build notes and the configuration mistakes encountered during this build are
 recorded in `PROGRESS.md`. In brief: the first recovery profile reused the

@@ -1,5 +1,26 @@
 # Development log
 
+## 2026-12-07 — Beta 2 image0 TRX written and verified
+
+The owner booted the 6,851,979-byte minimal wired recovery initramfs over
+UART. It found BMT at block 2047, BBT at block 1885, the expected 18-partition
+map, and a tmpfs root. Image0 child `mtd5` auto-attached as `ubi0` and created
+`ubiblock0_0`; no UBI filesystem was mounted. The new private TRX was staged
+over wired SSH as `/tmp/nokia-image0-candidate.trx`. The router reported
+35,603,142 bytes and SHA-256
+`61593760faeab9b4433d06adf894eb469c37135a97ba7e9106bdff46796343cb`,
+matching the local artifact.
+
+The owner ran `ubiblock --remove /dev/ubi0_0` and
+`ubidetach -d 0 /dev/ubi_ctrl`. UART reported that `ubiblock0_0` was released
+and `ubi0: mtd5 is detached`. The owner then wrote the new file to `tclinux`
+(`mtd3`, 34 MiB) using `mtd write` and ran `mtd verify`; matching MD5
+`9e514f89d951255fa53cfd7a44cbaaa9` and `Success` were reported. The
+owner did not provide a post-detach path check or the final hash/map check
+output immediately before the write; the earlier hash/map matched. No reboot
+result has been reported. See [FLASHING-BETA2.md](FLASHING-BETA2.md) for the
+repeatable procedure and stop conditions.
+
 ## 2026-12-07 — Monitor injection build and package integration
 
 Backports 7.2 already contains the sole-chanctx fallback in
@@ -41,7 +62,7 @@ per-device rootfs, restored the dedicated wired recovery image. It is
 identical to the previously built minimal image. Its manifest contains
 Dropbear, NAND and UBI tools, and excludes the new wireless packages. The
 image ends well below the bootloader's `0x81f00000` address when loaded at
-`0x80020000`. It has not yet been RAM-boot-tested.
+`0x80020000`. It was later RAM-booted for the beta 2 update above.
 
 ## 2026-12-06 — RAM boot auto-attaches image0 UBI
 

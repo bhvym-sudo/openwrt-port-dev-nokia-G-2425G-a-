@@ -34,18 +34,19 @@ self-built binary an official OpenWrt image.
   lan4/DHCP/SSH, both Wi-Fi APs, factory MAC extraction, and USB storage have
   some live test evidence. See `README.md` for exact scope and gaps.
 - The persistent flash candidate passed offline header, CRC, DTB, and layout
-  checks. It was written and verified in image0 on 2026-12-05 and booted twice
-  from NAND. Stock image1 remains intact. The corrected boot-success helper
-  is currently in persistent overlay and source patch 0008. A fixed image was
-  rebuilt offline but has not been flashed. Install and test it before factory
-  reset or a public release.
+  checks. An earlier version was written and verified in image0 on 2026-12-05
+  and booted twice from NAND. Stock image1 remains intact. The corrected
+  boot-success helper is in source and the prior overlay. The beta 2 TRX
+  containing the fix was written and verified on 2026-12-07; its first NAND
+  boot remains pending. See [FLASHING-BETA2.md](FLASHING-BETA2.md).
 - A 2026-12-07 flash rebuild adds a quilt-generated mac80211 monitor-injection
   adaptation plus `mdk4` and `wireless-tools` to the feature profiles. The
   source already had the sole-chanctx fallback; the local patch adds the
   same-channel VIF for 5 GHz regulatory validation. The rebuild and rootfs
-  checks passed offline; router injection and flash installation remain
-  untested. The minimal wired recovery image was rebuilt separately and retains
-  its earlier hash. See the latest `PROGRESS.md` entry for sizes and hashes.
+  checks passed offline; the TRX was written and verified on the router, but
+  first boot and injection tests remain pending. The minimal wired recovery
+  image was rebuilt separately and RAM-booted. See the latest `PROGRESS.md`
+  entry for sizes and hashes.
 - A full read of `stock_fallback` (`/dev/mtd7` in the corrected RAM boot)
   matched the saved image1 backup SHA-256
   `b8ed3639fc0296ded26f740307c5629087e9b3860215e0cc163245d735c1e4f8`.
@@ -64,10 +65,10 @@ self-built binary an official OpenWrt image.
   RAM-booted on 2026-12-05 and reported BMT at block 2047, BBT at block
   1885, and `BBT & BMT found`; the prior initialization failure is resolved.
   This does not establish safe NAND writes or a bootable flash image.
-- Current corrected flash-profile RAM image SHA-256:
-  `36573ee1c3fd773218786da9837402437a1985e0f7171d81379886746f54402b`.
-  Current private TRX SHA-256:
-  `0b54661cc220d62ed8cef9755e346d5455bfdeaf8f7037916732e756ab1c925f`.
+- Current minimal RAM recovery image SHA-256:
+  `e8a3b0f958ea4aa5a017db60e11cdb023c2254d43d7b9365b2dc1d857079fe0c`.
+  Current private beta 2 TRX SHA-256:
+  `61593760faeab9b4433d06adf894eb469c37135a97ba7e9106bdff46796343cb`.
   Recalculate hashes if files change.
 - `openwrt/` is a separate Git checkout ignored by the parent repository.
   The parent `patches/` directory exports project changes; patch 0007 adds
