@@ -6,8 +6,8 @@ fallback. The stock first-stage bootloader
 updates its boot flags and failure counter on every boot. The candidate
 includes the stock 250-entry BBT setting. A boot-success helper bug found on
 the first NAND boot was fixed in source and the live persistent overlay; the
-beta 2 TRX containing the fix has now been written and verified in image0,
-but has not yet been booted. The normal recovery RAM profile retains a
+beta 2 TRX containing the fix has now been written, verified, and booted from
+image0. The normal recovery RAM profile retains a
 read-only all-flash MTD view; the separate flash-profile RAM image exposes the
 candidate partitions.
 
@@ -50,7 +50,8 @@ The separate 6.85 MB UART recovery initramfs is built at
 It is about 34% smaller than the existing tested UART image and retains wired
 SSH plus NAND/UBI tools. It booted on 2026-12-07 and was used to update
 image0 after removing `ubiblock0_0` and detaching `ubi0`. The written TRX
-passed `mtd verify`; its first NAND boot remains untested. The exact owner-run
+passed `mtd verify`; its first NAND boot mounted `/rom` and `/overlay`, and
+the new packages were present. The exact owner-run
 procedure and stop conditions are in [FLASHING-BETA2.md](FLASHING-BETA2.md).
 A guarded updater script remains future work. See
 [recovery research](researches/recovery-firmware.md).
@@ -128,6 +129,38 @@ To rebuild the flash profile, copy `../configs/nokia-g2425ga-flash.config` to
 stock bootram and must stay local. A full flash build can overwrite the minimal
 recovery filename with a shared initramfs; run the minimal recovery build last
 before using that RAM image.
+
+### Unit-specific MT7663 calibration in future private flash builds
+
+The beta 2 image flashed on 2026-12-07 created fresh `rootfs_data`, so the
+previously restored EEPROM in overlay disappeared. The owner copied the
+private 1,536-byte EEPROM back into the running overlay and rebooted; the
+driver then logged `loaded Nokia MT7663 factory EEPROM`, and channel 36
+reported 20 dBm. That repairs the running installation, but a future fresh
+image would otherwise repeat the loss.
+
+The flash profile now selects `nokia-private-mt7663-eeprom`, a local package
+that places the owner's EEPROM in the immutable image at
+`/lib/firmware/mediatek/nokia-g2425ga-mt7663-eeprom.bin`. The minimal recovery
+profile overrides `DEVICE_PACKAGES` and excludes it. The package Makefile is
+tracked; its `files/` directory is Git-ignored. Before a private flash build,
+populate it from the owner's backup and check the hash:
+
+~~~sh
+cd ~/Desktop/nokia-G-2425G-a
+mkdir -p openwrt/package/nokia-private-mt7663-eeprom/files
+cp analysis/stock-hardware/config-ubi/0/configs/bin_ac/RT30xxEEPROM.bin \
+  openwrt/package/nokia-private-mt7663-eeprom/files/nokia-g2425ga-mt7663-eeprom.bin
+chmod 600 openwrt/package/nokia-private-mt7663-eeprom/files/nokia-g2425ga-mt7663-eeprom.bin
+sha256sum openwrt/package/nokia-private-mt7663-eeprom/files/nokia-g2425ga-mt7663-eeprom.bin
+~~~
+
+For this unit, the expected SHA-256 is
+`eb4f9b61033f0667e8c380f2c8ce23f1185a1c7ab939073c29769d8c988514a1`.
+Then build from `configs/nokia-g2425ga-flash.config` as above and verify the
+new flash manifest and rootfs contain the package and file. This produces a
+**device-specific private TRX** containing both stock bootram and factory
+calibration; do not upload it to a public release or use it on another unit.
 
 ## Upload and boot from RAM
 

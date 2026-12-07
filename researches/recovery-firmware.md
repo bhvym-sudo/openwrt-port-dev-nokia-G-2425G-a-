@@ -53,7 +53,8 @@ partition, then confirm the detach succeeded. On 2026-12-07, the minimal
 recovery image booted, `ubiblock --remove /dev/ubi0_0` and
 `ubidetach -d 0 /dev/ubi_ctrl` succeeded, and the image0 write passed `mtd
 verify`. See [FLASHING-BETA2.md](../FLASHING-BETA2.md). The owner did not
-provide a post-detach path listing; first persistent boot is pending.
+provide a post-detach path listing; the first persistent boot later mounted
+`/rom` and `/overlay` and found both new packages.
 
 ## Development and validation plan
 
@@ -91,7 +92,8 @@ provide a post-detach path listing; first persistent boot is pending.
 
 The dedicated recovery profile and image are built and RAM-booted. It was
 used for a verified image0 update on 2026-12-07. No guarded updater script
-exists yet, and the beta 2 image has not completed its first persistent boot.
+exists yet. The beta 2 image completed its first persistent boot; monitor
+injection and boot-counter readback are pending.
 
 Build notes and the configuration mistakes encountered during this build are
 recorded in `PROGRESS.md`. In brief: the first recovery profile reused the

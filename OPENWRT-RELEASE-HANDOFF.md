@@ -37,14 +37,17 @@ self-built binary an official OpenWrt image.
   checks. An earlier version was written and verified in image0 on 2026-12-05
   and booted twice from NAND. Stock image1 remains intact. The corrected
   boot-success helper is in source and the prior overlay. The beta 2 TRX
-  containing the fix was written and verified on 2026-12-07; its first NAND
-  boot remains pending. See [FLASHING-BETA2.md](FLASHING-BETA2.md).
+  containing the fix was written and verified on 2026-12-07, then booted with
+  `/rom` and `/overlay` mounted. The owner restored the private 5 GHz
+  calibration to the new overlay and confirmed 20 dBm on channel 36 after
+  reboot. A private-package build fix has been prepared but not yet built or
+  flashed. See [FLASHING-BETA2.md](FLASHING-BETA2.md).
 - A 2026-12-07 flash rebuild adds a quilt-generated mac80211 monitor-injection
   adaptation plus `mdk4` and `wireless-tools` to the feature profiles. The
   source already had the sole-chanctx fallback; the local patch adds the
   same-channel VIF for 5 GHz regulatory validation. The rebuild and rootfs
   checks passed offline; the TRX was written and verified on the router, but
-  first boot and injection tests remain pending. The minimal wired recovery
+  first boot and package checks passed; injection tests remain pending. The minimal wired recovery
   image was rebuilt separately and RAM-booted. See the latest `PROGRESS.md`
   entry for sizes and hashes.
 - A full read of `stock_fallback` (`/dev/mtd7` in the corrected RAM boot)

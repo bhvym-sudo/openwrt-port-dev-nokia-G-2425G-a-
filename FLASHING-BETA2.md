@@ -3,8 +3,9 @@
 This records the 2026-12-07 owner-run update of image0. The minimal wired
 recovery initramfs booted over UART, the private TRX was transferred over LAN4,
 `ubiblock0_0` was removed, `ubi0` was detached from `mtd5`, and `mtd verify`
-reported `Success` after writing `tclinux`. First persistent boot and runtime
-tests are still pending. Stock image1, flags, BMT settings, and NAND layout were
+reported `Success` after writing `tclinux`. The first persistent boot mounted
+`/rom` and `/overlay`; `mdk4`, `iwconfig`, and `iwpriv` were present. AP plus
+monitor injection is still untested. Stock image1, flags, BMT settings, and NAND layout were
 not intentionally changed by the Linux flash commands.
 
 ## Exact artifacts from this trial
@@ -110,17 +111,21 @@ is not the persistent firmware.
 
 ## Next boot and beta checks
 
-Keep UART connected and reboot only after successful readback. Confirm that
-the first stage selects image0, Linux mounts `/rom` and the UBI overlay, LAN4
-comes up, and the boot-success helper resets the failure counter. On the
-persistent image, check `/usr/sbin/mdk4`, `/usr/sbin/iwconfig`, `iwpriv`, and
-the installed package list. Test AP plus monitor injection separately on both
-radios; build and flash verification alone does not establish that the patch
-works on the hardware. The factory MT7663 calibration is private and may need
-to be restored to the overlay if the new image creates fresh `rootfs_data`.
+The first persistent boot mounted `/dev/root` at `/rom` and `/dev/ubi0_1` at
+`/overlay`. APK listed `mdk4` and `wireless-tools`; all three utility paths
+were present. `rootfs_data` was created afresh. The private MT7663 calibration
+file was initially absent; the driver logged `Nokia MT7663 EEPROM file
+unavailable: -12` and loaded the fallback MT7663 firmware. The owner restored
+the private EEPROM to the overlay and rebooted; the driver logged `loaded Nokia
+MT7663 factory EEPROM`, and channel 36 reported 20.0 dBm. Confirm the boot-success
+helper reset the failure counter, then test AP plus monitor injection on both
+radios. Package presence and first boot do not establish that injection works.
 
-The beta 2 release must remain marked **unbooted** until the first persistent
-boot is observed. Do not publish the tested TRX: it contains stock bootram
+Do not publish the tested TRX: it contains stock bootram
 from this unit. A public install artifact needs a per-unit bootram extraction
 and assembly flow, plus redistribution review for the locally packaged
 `mdk4` binary.
+
+The flash build now has a private EEPROM package for this unit, but it has
+not yet been rebuilt or flashed. The current beta 2 installation obtains the
+calibration from its writable overlay.

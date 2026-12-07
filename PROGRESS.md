@@ -1,5 +1,39 @@
 # Development log
 
+## 2026-12-07 — Live MT7663 calibration restored; private build fix prepared
+
+The owner copied the unit's private 1,536-byte EEPROM into the beta 2
+overlay and rebooted. The driver logged `loaded Nokia MT7663 factory EEPROM`;
+`iw phy phy1 info` reported 20.0 dBm on channel 36 and the listed neighboring
+channels. The fallback from `mt7663pr2h.bin` to `mt7663pr2h_rebb.bin` still
+loaded N9 firmware version `7663mp1827`.
+
+The cause of recurrence was the fresh `rootfs_data` overlay: the prior
+EEPROM copy existed only in the old overlay, not in beta 2 SquashFS. A local
+`nokia-private-mt7663-eeprom` package now installs the private blob into the
+flash profile's rootfs; `flash_recovery` excludes it. The source package
+tracks no EEPROM bytes, and the private input is Git-ignored. The laptop copy
+matches the stock backup SHA-256
+`eb4f9b61033f0667e8c380f2c8ce23f1185a1c7ab939073c29769d8c988514a1`.
+**This build fix has not yet been rebuilt or flashed.** The running beta 2
+installation is calibrated through its persistent overlay.
+
+## 2026-12-07 — Beta 2 first persistent boot and package check
+
+The owner rebooted after the verified image0 write. `/etc/openwrt_release`
+reported OpenWrt SNAPSHOT `econet/en7528`; `/dev/root` mounted at `/rom` and
+`/dev/ubi0_1` mounted at `/overlay` as UBIFS. The kernel created a new
+`rootfs_data` filesystem. `/usr/sbin/mdk4` and `/usr/sbin/iwconfig` were
+executable, `/usr/sbin/iwpriv` linked to `iwconfig`, and `apk info -e` listed
+both `mdk4` and `wireless-tools`.
+
+The MT7615 driver did not find the private file
+`mediatek/nokia-g2425ga-mt7663-eeprom.bin` and reported `Nokia MT7663 EEPROM
+file unavailable: -12`. It loaded the fallback MT7663 firmware and reported
+N9 version `7663mp1827`. Restore the unit's private calibration to the new
+overlay before 5 GHz power tests. The owner has not yet reported a boot-counter
+readback, LAN/SSH check after reboot, or AP plus monitor injection test.
+
 ## 2026-12-07 — Beta 2 image0 TRX written and verified
 
 The owner booted the 6,851,979-byte minimal wired recovery initramfs over

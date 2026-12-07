@@ -1,7 +1,8 @@
 # Beta 2 GitHub release draft
 
-Do not publish this as a tested bootable release until the 2026-12-07 image0
-write has completed its first persistent boot and package/radio checks. The
+The 2026-12-07 image0 write completed its first persistent boot and package
+checks. AP plus monitor injection and restored 5 GHz calibration remain to be
+tested before presenting this as a feature-tested release. The
 current TRX is a **private, device-specific build**: its final eraseblock
 contains the owner's stock second-stage bootram. The local `mdk4` package
 also contains a copied MIPS binary whose redistribution/source provenance
@@ -24,9 +25,13 @@ the private EEPROM, stock backups, bootloader credentials, or private logs.
 >
 > The owner booted the RAM recovery image, flashed image0 (`tclinux`) after
 > removing the unused UBI block device and detaching UBI, and verified the
-> written TRX with `mtd verify`. **Update this paragraph with the first NAND
-> boot and runtime test results before publishing.** The AP plus monitor
-> injection behavior has not yet been tested on the router.
+> written TRX with `mtd verify`. The first NAND boot mounted `/rom` and the
+> UBIFS overlay; `mdk4`, `iwconfig`, and `iwpriv` were present. The new overlay
+> initially lacked the owner's private MT7663 calibration. It was restored to
+> the running overlay and loaded after reboot, with 20 dBm reported on channel
+> 36. A future private build packages this calibration in SquashFS; that build
+> has not been flashed. AP plus monitor injection behavior has not yet been
+> tested on the router.
 >
 > This is a community development build, not official OpenWrt support. GPON
 > and the stock optical services are unsupported. The existing stock image1
