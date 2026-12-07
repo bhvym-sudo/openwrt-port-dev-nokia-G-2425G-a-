@@ -1,6 +1,6 @@
 # Nokia G-2425G-A: upstream submission and release handoff
 
-Last reviewed: 2026-12-05. Read this file, `README.md`, `PROGRESS.md`, and
+Last reviewed: 2026-12-07. Read this file, `README.md`, `PROGRESS.md`, and
 `analysis/flash-layout.md` at the start of a new chat. This file is a durable
 handoff, not a claim that the firmware is ready to publish. Recheck upstream
 contribution rules before submitting because they can change.
@@ -39,6 +39,13 @@ self-built binary an official OpenWrt image.
   is currently in persistent overlay and source patch 0008. A fixed image was
   rebuilt offline but has not been flashed. Install and test it before factory
   reset or a public release.
+- A 2026-12-07 flash rebuild adds a quilt-generated mac80211 monitor-injection
+  adaptation plus `mdk4` and `wireless-tools` to the feature profiles. The
+  source already had the sole-chanctx fallback; the local patch adds the
+  same-channel VIF for 5 GHz regulatory validation. The rebuild and rootfs
+  checks passed offline; router injection and flash installation remain
+  untested. The minimal wired recovery image was rebuilt separately and retains
+  its earlier hash. See the latest `PROGRESS.md` entry for sizes and hashes.
 - A full read of `stock_fallback` (`/dev/mtd7` in the corrected RAM boot)
   matched the saved image1 backup SHA-256
   `b8ed3639fc0296ded26f740307c5629087e9b3860215e0cc163245d735c1e4f8`.

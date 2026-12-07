@@ -1,5 +1,48 @@
 # Development log
 
+## 2026-12-07 — Monitor injection build and package integration
+
+Backports 7.2 already contains the sole-chanctx fallback in
+`ieee80211_monitor_start_xmit()`. The original four-file linux-wireless
+proposal was checked with `patch --dry-run`: it reported no rejects, but used
+fuzz and would duplicate that fallback. A quilt-generated local adaptation in
+`package/kernel/mac80211/patches/subsys/999-wifi-mac80211-restore-monitor-injection.patch`
+adds the missing same-channel, running non-monitor VIF selection for the
+regulatory check. This retains the existing 2.4 GHz fallback and adds the 5 GHz
+path. The package clean and verbose compile passed; the build log records the
+999 patch being applied. The mac80211 maintainer declined the original complex
+proposal in the [linux-wireless thread](https://lore.kernel.org/linux-wireless/20260424120807.25005-1-brite.airgeddon@gmail.com/);
+this is a local test patch, not an accepted upstream fix. No router injection
+test has run yet.
+
+`wireless-tools` comes from OpenWrt's source tree. No `mdk4` package was found
+in the configured feeds, so `package/mdk4/` packages the existing MIPS 24kc
+binary from the owner's IPK. The copied binary matches SHA-256
+`c930eede5873019d3a9501309d0367608595afb0397256dacfe5d4eb4b654700`;
+ELF metadata shows it is statically linked. Both packages are in the feature
+RAM and flash profile's shared `DEVICE_PACKAGES`. A clean flash config seed
+followed by `make defconfig` selected both packages. The dedicated minimal
+`flash_recovery` profile deliberately overrides that package list and excludes
+them.
+
+The full flash build completed. Its manifest lists `mdk4` and
+`wireless-tools`; the generated SquashFS contains `/usr/sbin/mdk4` and
+`/usr/sbin/iwconfig`. The private flash TRX is 35,603,142 bytes (SHA-256
+`61593760faeab9b4433d06adf894eb469c37135a97ba7e9106bdff46796343cb`),
+48,442 bytes below the 34 MiB `FACTORY_SIZE`. This is an offline build result;
+the TRX has not been written to NAND or tested on the router.
+
+The first flash build overwrote the minimal recovery filename with a shared
+10.6 MiB initramfs. Rebuilding from
+`analysis/nokia-g2425ga-recovery.config`, which enables multi-profile and
+per-device rootfs, restored the dedicated wired recovery image. It is
+6,851,979 bytes with SHA-256
+`e8a3b0f958ea4aa5a017db60e11cdb023c2254d43d7b9365b2dc1d857079fe0c`,
+identical to the previously built minimal image. Its manifest contains
+Dropbear, NAND and UBI tools, and excludes the new wireless packages. The
+image ends well below the bootloader's `0x81f00000` address when loaded at
+`0x80020000`. It has not yet been RAM-boot-tested.
+
 ## 2026-12-06 — RAM boot auto-attaches image0 UBI
 
 The candidate image uploaded to router `/tmp` has the expected SHA-256

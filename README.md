@@ -89,7 +89,7 @@ need retesting with this new image.
 The OpenWrt checkout and selected Nokia profile are in [openwrt](openwrt/).
 The Nokia profile selects the MT7603 and MT7615e drivers, MT7663 AP firmware,
 USB storage and FAT/ext4 support, `block-mount`, `iw`, `aircrack-ng`,
-`tcpdump-mini`, `iperf3`, `ethtool`, and `usbutils`.
+`mdk4`, `wireless-tools`, `tcpdump-mini`, `iperf3`, `ethtool`, and `usbutils`.
 The Nokia source changes are also exported as standalone patches in
 [patches](patches/) because `openwrt/` is a separate Git checkout excluded
 from this repository. Run the build yourself from a computer terminal:
@@ -106,6 +106,27 @@ The test image is:
 ~~~text
 openwrt/bin/targets/econet/en7528/openwrt-econet-en7528-nokia_g2425ga-initramfs-kernel.bin
 ~~~
+
+The separate minimal `nokia_g2425ga_flash_recovery` RAM profile is for the
+wired flash workflow. It excludes Wi-Fi and the new wireless utilities; it is
+not the feature RAM profile above. To rebuild it from the saved configuration:
+
+~~~sh
+cd ~/Desktop/nokia-G-2425G-a/openwrt
+cp .config /tmp/nokia-feature.config
+cp ../analysis/nokia-g2425ga-recovery.config .config
+make defconfig
+set -o pipefail
+make -j2 2>&1 | tee ../analysis/minimal-recovery-build.log
+cp /tmp/nokia-feature.config .config
+make defconfig
+~~~
+
+To rebuild the flash profile, copy `../configs/nokia-g2425ga-flash.config` to
+`.config`, run `make defconfig`, then `make -j2`. The flash TRX includes private
+stock bootram and must stay local. A full flash build can overwrite the minimal
+recovery filename with a shared initramfs; run the minimal recovery build last
+before using that RAM image.
 
 ## Upload and boot from RAM
 
