@@ -23,6 +23,7 @@ __pycache__/
 # Upstream source/build tree is cloned separately; never commit its artifacts
 /openwrt/
 /.venv/
+/.venv-esp32/
 
 # Local calibration test images contain device-unique EEPROM data.
 /analysis/calibration/private/

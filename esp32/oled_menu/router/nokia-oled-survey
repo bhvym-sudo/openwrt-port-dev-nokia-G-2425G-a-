@@ -1,0 +1,80 @@
+#!/bin/sh
+
+# Passive, fixed-channel survey for the ESP32 OLED menu. Run from the router's
+# authenticated serial shell. The ESP32 never logs in or starts this at boot.
+set -u
+
+case "${1:-}" in
+  2) phy=phy0; channel=1; ap=phy0-ap0 ;;
+  5) phy=phy1; channel=36; ap=phy1-ap0 ;;
+  *) printf '@OLED_ERROR|band must be 2 or 5\n'; exit 2 ;;
+esac
+
+if ! command -v airodump-ng >/dev/null 2>&1 || ! command -v iw >/dev/null 2>&1; then
+  printf '@OLED_ERROR|airodump-ng or iw missing\n'
+  exit 1
+fi
+
+active_channel=$(iw dev "$ap" info 2>/dev/null | awk '$1 == "channel" { print $2; exit }')
+case "$active_channel" in
+  ''|*[!0-9]*) ;;
+  *) channel="$active_channel" ;;
+esac
+
+work=$(mktemp -d /tmp/nokia-oled.XXXXXX) || {
+  printf '@OLED_ERROR|cannot create temp directory\n'
+  exit 1
+}
+iface=oledmon
+created=0
+cleanup() {
+  if [ "$created" -eq 1 ]; then
+    ip link set "$iface" down >/dev/null 2>&1 || true
+    iw dev "$iface" del >/dev/null 2>&1 || true
+  fi
+  rm -rf "$work"
+}
+trap cleanup 0 1 2 3 15
+
+if iw phy "$phy" interface add "$iface" type monitor 2>"$work/error"; then
+  created=1
+else
+  printf '@OLED_ERROR|cannot create monitor interface\n'
+  exit 1
+fi
+if ! ip link set "$iface" up 2>"$work/error"; then
+  printf '@OLED_ERROR|cannot start monitor interface\n'
+  exit 1
+fi
+
+# Stay on the AP's channel when AP and monitor interfaces coexist. The kernel
+# may report Resource busy for an explicit channel set in that case.
+iw dev "$iface" set channel "$channel" >/dev/null 2>&1 || true
+
+printf '@OLED_BEGIN|%s|%s\n' "$1" "$channel"
+timeout -s INT 9 airodump-ng -c "$channel" --output-format csv \
+  --write-interval 1 --write "$work/capture" "$iface" \
+  >"$work/airodump.log" 2>&1 || true
+
+csv="$work/capture-01.csv"
+if [ ! -s "$csv" ]; then
+  printf '@OLED_ERROR|no capture CSV produced\n'
+  exit 1
+fi
+
+awk -F, '
+  function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+  /^Station MAC/ { exit }
+  {
+    bssid=trim($1)
+    if (length(bssid) != 17 || split(bssid, octet, ":") != 6) next
+    channel=trim($4); power=trim($9); privacy=trim($6); ssid=trim($14)
+    if (channel !~ /^[0-9]+$/ || channel < 1 || channel > 196) next
+    if (privacy == "") next
+    if (ssid == "") ssid="<hidden>"
+    gsub(/[|[:cntrl:]]/, "_", ssid)
+    gsub(/[|[:cntrl:]]/, "_", privacy)
+    printf "@OLED_NET|%s|%s|%s|%s|%s\n", bssid, channel, power, substr(privacy,1,15), substr(ssid,1,32)
+  }
+' "$csv" | head -n 24
+printf '@OLED_END\n'

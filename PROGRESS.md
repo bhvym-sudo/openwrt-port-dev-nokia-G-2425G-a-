@@ -1,5 +1,128 @@
 # Development log
 
+## 2026-12-14 — 5 GHz uplink and package manager test
+
+Installed a locally built `wpad-mbedtls` APK in the running image0 overlay,
+replacing `wpad-basic-mbedtls`; the original APK is backed up on the router at
+`/tmp/wpad-basic-backup.apk` for this boot. The first STUD attempt failed
+because the old supplicant process stayed running and the first script used
+`eap2`, which this OpenWrt parser treated as open Wi-Fi (`key_mgmt=NONE`).
+Restarted `wpad`, corrected the setting to `wpa2`, and verified TTLS/MSCHAPV2
+authentication, DHCP, DNS, and ping to both an IP address and `openwrt.org`.
+The router received `10.12.138.172/16` over 5 GHz. The working wireless and
+network settings are currently uncommitted; the router will need them saved
+to reconnect after a reboot.
+
+Added the official `mipsel_24kc/packages` APK feed to the router's
+`customfeeds.list`, installed `whiptail` and its dependencies in the overlay,
+and transferred `scripts/nokia-wifi-menu.sh` to `/root/nokia-wifi-menu.sh`,
+available as `nokia-wifi`. Its main terminal menu rendered over SSH; scanning
+and interactive connection still need owner testing. The custom `econet/en7528`
+target feed returns HTTP 404, so matching kernel modules must still come from
+this build. The script and package changes have not been added to a new image.
+
+## 2026-12-13 — Boot reached stock SSH service
+
+After the router powered up, an SSH login to `192.168.1.1` was rejected with
+the stock-style message `login will be forbidden about 300s because of the
+continuous authentication failure (over 3 times)`. A banner-only TCP read,
+without an authentication attempt, returned `SSH-2.0-dropbear_2017.75`; this
+OpenWrt build packages Dropbear 2026.94. This strongly indicates the router
+booted stock image1, consistent with the previously rising boot failure
+counter. No further SSH login, bootloader, flash, or ESP32 menu action was
+attempted. Confirm the active slot from the UART boot log before changing it.
+The owner used `switchImage` at `bootram>` and confirmed OpenWrt image0 booted.
+Both flag copies then read `(commit=0, next_active=0, active=0,
+image0_valid=1, boot_fail_num=0)` after more than two minutes uptime; the
+persistent boot-success reset worked.
+
+## 2026-12-13 — OLED menu integration in progress
+
+Prepared an ESP32 menu sketch, a passive fixed-channel `airodump-ng` survey
+helper, and router button handlers. The sketch and shell scripts passed local
+compile/syntax checks; a mocked CSV survey produced the expected network
+record. Nothing from this menu stage has been uploaded to the ESP32 or
+installed on the router yet. During Ethernet reconnaissance, a temporary
+NetworkManager device address was set on `enp2s0`; the owner asked to revert
+it while the router was still booting. The device was returned to the saved
+automatic IPv4 setting. `192.168.1.123/24` then appeared as a DHCP lease
+from the router, confirmed by NetworkManager DHCP options and the kernel's
+`dynamic` address flag. No persistent laptop network profile was changed.
+On the running OpenWrt image0, installed the passive survey helper at
+`/usr/sbin/nokia-oled-survey`; direct 2.4 and 5 GHz tests returned AP records.
+Filtered incomplete airodump CSV rows with invalid channel or empty privacy.
+Backed up the three original router button handlers in
+`/root/oled-menu-backup-20261213/` and installed WPS=Up, WLAN=Down,
+LED=OK handlers. This deliberately replaces the WLAN button's Wi-Fi toggle
+while the menu integration is active. All three handlers sent their markers
+through router UART to the ESP32. Flashed the compiled OLED menu sketch to
+the ESP32; esptool verified the image hash. A scripted button sequence caused
+the ESP32 to launch a passive 2.4 GHz survey through the serial shell and
+receive `@OLED_BEGIN`, network records, and `@OLED_END`.
+The owner confirmed the OLED shows the 2.4 GHz network list, a selected
+network's detail screen, double-OK return to the list, WPS/WLAN selection
+movement, and the 5 GHz list. The button and survey integration is therefore
+working on the current image0 overlay and ESP32 firmware. The survey helper
+and button overrides are stored in the router's persistent overlay; they are
+not yet included in a newly built OpenWrt image.
+
+## 2026-12-13 — I2C OLED probe prepared
+
+Added `esp32/uart_oled_probe/` as the next stage after the verified UART
+bridge. It keeps transparent 115200-baud console forwarding, probes I2C
+addresses 0x3C and 0x3D on ESP32 GPIO21/22, and shows router UART activity
+on a 128x64 SSD1306 status screen. The OLED height can be changed to 32.
+The sketch compiled successfully with the host's installed Adafruit GFX,
+BusIO, and SSD1306 libraries (292,213 bytes program; 21,896 bytes globals).
+After the owner connected the I2C OLED, the sketch was uploaded to the ESP32
+and esptool verified the flash hashes. A 115200-baud USB capture reported
+`OLED detected at 0x3C`. The owner confirmed the status text is visible, so
+the tested display path works with the SSD1306 driver. The exact resolution
+has not been separately confirmed.
+The UART bridge remains part of the new sketch, but the router shell path has
+not yet been retested after this upload.
+
+## 2026-12-13 — ESP32 router UART bridge prototype
+
+Added `esp32/uart_console_bridge/uart_console_bridge.ino`, a transparent
+115200-baud USB-to-router UART2 bridge for a classic ESP32 DevKit/WROOM using
+GPIO16/17. It sends no automatic login or shell commands. Added wiring and
+first-test steps in the sketch README. The project records router button GPIOs
+as WLAN 32, WPS 30, and LED-labeled button 34; these are not ESP32 GPIO
+assignments. USB device identification confirmed an ESP32-D0WD-V3.
+Arduino-ESP32 2.0.17 was installed after the latest-core download failed with
+a connection reset. The first compile failed because esptool could not import
+Python `serial`; a project-local virtual environment with PySerial resolved
+that dependency. The bridge then compiled and uploaded, with esptool verifying
+the ESP32 flash hashes. The first router power-on produced no UART bytes.
+The owner's router TX-to-ESP32 TXD and router RX-to-ESP32 RXD connections are
+straight-through UART0 wiring; this sketch uses crossed UART2 connections on
+ESP32 GPIO16/17. A revised sketch now prints a periodic waiting message so
+the USB monitor can distinguish a running ESP32 from a silent router link.
+After rewiring, the owner's 115200-baud picocom capture showed readable Nokia
+bootloader output, proving the router TX to ESP32 RX2 path and baud setting.
+The capture also showed garbled bytes with the router powered off, consistent
+with a floating ESP32 RX pin, plus garbling around the bootloader's LZMA
+decompression. The latter has not yet been characterized. Boot flags in the
+capture reported `boot_fail_num = 3`; no boot flag change was made.
+Enabled the ESP32 GPIO16 internal pull-up after UART2 setup. This revision
+compiled (262,445 bytes program, 21,408 bytes globals), uploaded to the
+ESP32, and esptool verified the flash hash. A six-second 115200-baud USB
+capture after upload showed readable ESP32 boot text, the bridge ready banner,
+and its waiting message. The owner then captured a clean, readable router
+boot through the updated bridge from the first-stage bootbase into the
+OpenWrt 6.18.64 kernel. This confirms the router TX to ESP32 GPIO16 RX path,
+the ESP32 to USB output path, and their 115200-baud configuration. The
+capture contained two first-stage boot sequences with `boot_fail_num`
+increasing from 5 to 6 before Linux started; the cause of the extra restart
+is not established. The persistent flash profile's boot-success helper is
+designed to clear this count after 70 seconds of uptime. The later console
+capture showed `Please press Enter to activate this console`, a root shell,
+and a successful `uptime` command. This confirms router RX from ESP32 GPIO17
+and host-to-router input forwarding as well. The MT7615 driver logged that it
+loaded the Nokia MT7663 factory EEPROM. No NAND changes were made during
+this bridge test. The OLED controller and pinout remain unidentified.
+
 ## 2026-12-07 — Live MT7663 calibration restored; private build fix prepared
 
 The owner copied the unit's private 1,536-byte EEPROM into the beta 2

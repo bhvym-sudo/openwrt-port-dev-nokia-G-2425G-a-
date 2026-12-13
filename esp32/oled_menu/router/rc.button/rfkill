@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "${ACTION:-}" = pressed ] || exit 0
+printf '@OLED_BTN|DOWN\n' > /dev/console
